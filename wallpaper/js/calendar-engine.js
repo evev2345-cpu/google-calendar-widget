@@ -21,9 +21,13 @@
     var headers = [];
     for (var i = 0; i < 7; i++) {
       var idx = (weekStart + i) % 7;
+      var label =
+        DCG.i18n && DCG.i18n.formatWeekdayShort
+          ? DCG.i18n.formatWeekdayShort(idx)
+          : WEEKDAY_LABELS_KO[idx];
       headers.push({
         dayOfWeek: idx,
-        label: WEEKDAY_LABELS_KO[idx],
+        label: label,
         isSun: idx === 0,
         isSat: idx === 6
       });
@@ -32,6 +36,7 @@
   }
 
   function sortDayEvents(list) {
+    var locale = (DCG.i18n && DCG.i18n.getLocaleTag && DCG.i18n.getLocaleTag()) || "ko-KR";
     return list.slice().sort(function (a, b) {
       if (Boolean(a.is_all_day) !== Boolean(b.is_all_day)) {
         return a.is_all_day ? -1 : 1;
@@ -41,7 +46,7 @@
       if (ta !== tb) {
         return ta < tb ? -1 : 1;
       }
-      return String(a.title || "").localeCompare(String(b.title || ""), "ko");
+      return String(a.title || "").localeCompare(String(b.title || ""), locale);
     });
   }
 
@@ -98,9 +103,15 @@
       });
     }
 
+    var monthTitle =
+      DCG.i18n && DCG.i18n.formatMonthTitle
+        ? DCG.i18n.formatMonthTitle(year, month)
+        : year + "년 " + month + "월";
+
     return {
       year: year,
       month: month,
+      monthTitle: monthTitle,
       monthTitleKo: year + "년 " + month + "월",
       monthSubtitleEn: MONTH_NAMES_EN[month - 1] + " " + year,
       rows: rows,

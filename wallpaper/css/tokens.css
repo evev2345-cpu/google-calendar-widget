@@ -59,7 +59,7 @@
   --overlay-bg: rgba(18, 22, 30, 0.74);
   --overlay-border: rgba(255, 255, 255, 0.24);
 
-  /* Layout & Fluid Scaling (FHD 1920x1080 -> QHD 2560x1440 -> 4K 3840x2160) */
+  /* Layout & Independent Text Scaling (NO browser zoom) */
   --top-margin: 4vh;
   --bottom-margin: 6vh;
   --shell-radius: clamp(20px, 1.5vw, 38px);
@@ -67,14 +67,51 @@
   --shell-pad-x: clamp(20px, 1.9vw, 48px);
   --shell-pad-y: clamp(16px, 1.6vh, 36px);
 
-  --fs-title: clamp(22px, 1.68vw, 44px);
-  --fs-clock: clamp(24px, 1.85vw, 48px);
-  --fs-date: clamp(11px, 0.76vw, 19px);
-  --fs-weekday: clamp(11px, 0.74vw, 18px);
-  --fs-daynum: clamp(12px, 0.84vw, 22px);
-  --fs-event: clamp(10.5px, 0.7vw, 17.5px);
-  --fs-meta: clamp(11px, 0.72vw, 18px);
-  --event-row-h: clamp(21px, 2.05vh, 40px);
+  /* User Text Scale Multipliers (0.75 - 1.50) */
+  --ui-text-scale: 1;
+  --event-text-scale: 1;
+
+  /* Fixed Base Typography (independent of widget window resize) */
+  --fs-title-base: 28px;
+  --fs-clock-base: 30px;
+  --fs-date-base: 13px;
+  --fs-weekday-base: 13px;
+  --fs-daynum-base: 14px;
+  --fs-event-base: 12.5px;
+  --fs-meta-base: 13px;
+  --fs-popover-title-base: 19px;
+  --fs-popover-event-base: 14px;
+  --fs-popover-meta-base: 12px;
+  --event-row-h-base: 24px;
+  --event-gap: 4px;
+
+  /* Effective Scaled Typography Tokens */
+  --fs-title: calc(var(--fs-title-base) * var(--ui-text-scale));
+  --fs-clock: calc(var(--fs-clock-base) * var(--ui-text-scale));
+  --fs-date: calc(var(--fs-date-base) * var(--ui-text-scale));
+  --fs-weekday: calc(var(--fs-weekday-base) * var(--ui-text-scale));
+  --fs-daynum: calc(var(--fs-daynum-base) * var(--ui-text-scale));
+  --fs-event: calc(var(--fs-event-base) * var(--event-text-scale));
+  --fs-meta: calc(var(--fs-meta-base) * var(--ui-text-scale));
+  --fs-popover-title: calc(var(--fs-popover-title-base) * var(--ui-text-scale));
+  --fs-popover-event: calc(var(--fs-popover-event-base) * var(--event-text-scale));
+  --fs-popover-meta: calc(var(--fs-popover-meta-base) * var(--ui-text-scale));
+  --event-row-h: calc(var(--event-row-h-base) * var(--event-text-scale));
+}
+
+/* Optional: Auto-scale base typography with widget / viewport size */
+:root[data-auto-text-scale="true"] {
+  --fs-title-base: clamp(18px, 1.68vw, 44px);
+  --fs-clock-base: clamp(20px, 1.85vw, 48px);
+  --fs-date-base: clamp(10.5px, 0.76vw, 19px);
+  --fs-weekday-base: clamp(10.5px, 0.74vw, 18px);
+  --fs-daynum-base: clamp(11px, 0.84vw, 22px);
+  --fs-event-base: clamp(10px, 0.7vw, 17.5px);
+  --fs-meta-base: clamp(10.5px, 0.72vw, 18px);
+  --fs-popover-title-base: clamp(15px, 1.15vw, 24px);
+  --fs-popover-event-base: clamp(12px, 0.8vw, 17px);
+  --fs-popover-meta-base: clamp(10.5px, 0.68vw, 14px);
+  --event-row-h-base: clamp(20px, 2.05vh, 40px);
   --event-gap: clamp(3px, 0.34vh, 7px);
 }
 

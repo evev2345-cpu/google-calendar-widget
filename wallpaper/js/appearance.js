@@ -13,6 +13,11 @@
   };
 
   var dom = {};
+  var widgetUnlocked = false;
+
+  function tr(key, vars) {
+    return DCG.i18n && DCG.i18n.t ? DCG.i18n.t(key, vars) : key;
+  }
 
   function cacheDom() {
     dom.bgVisual = document.getElementById("bg-visual");
@@ -24,6 +29,11 @@
     dom.btnSave = document.getElementById("btn-ui-save");
     dom.btnReset = document.getElementById("btn-ui-reset");
     dom.status = document.getElementById("ui-drawer-status");
+
+    dom.language = document.getElementById("ui-language");
+    dom.uiTextScale = document.getElementById("ui-text-scale");
+    dom.eventTextScale = document.getElementById("ui-event-text-scale");
+    dom.autoTextScale = document.getElementById("ui-auto-text-scale");
 
     dom.mode = document.getElementById("ui-bg-mode");
     dom.fileInput = document.getElementById("ui-bg-file");
@@ -44,6 +54,8 @@
     dom.fitSection = document.getElementById("ui-fit-section");
     dom.solidSection = document.getElementById("ui-solid-section");
 
+    dom.lblUiTextScale = document.getElementById("ui-lbl-ui-text-scale");
+    dom.lblEventTextScale = document.getElementById("ui-lbl-event-text-scale");
     dom.lblColor = document.getElementById("ui-lbl-color");
     dom.lblBgBlur = document.getElementById("ui-lbl-bg-blur");
     dom.lblBgDarken = document.getElementById("ui-lbl-bg-darken");
@@ -106,10 +118,18 @@
     var solidColor = cfg.background_color || "#1c2430";
     var imageFit = cfg.image_fit === "contain" ? "contain" : "cover";
 
+    var rawUiScale = Number(cfg.ui_text_scale);
+    var uiTextScale = Number.isFinite(rawUiScale) ? Math.max(75, Math.min(150, rawUiScale)) : 100;
+    var rawEventScale = Number(cfg.event_text_scale);
+    var eventTextScale = Number.isFinite(rawEventScale) ? Math.max(75, Math.min(150, rawEventScale)) : 100;
+    var autoTextScale = Boolean(cfg.auto_text_scale);
+    var language = cfg.language === "ko" || cfg.language === "en" ? cfg.language : "auto";
+
     // Edge-bleed scale compensation prevents transparent edges when blurring Layer 1
     var blurScale = (1 + bgBlur * 0.0045).toFixed(4);
 
     root.setAttribute("data-glass-tone", glassTone);
+    root.setAttribute("data-auto-text-scale", autoTextScale ? "true" : "false");
     root.style.setProperty("--bg-solid-color", solidColor);
     root.style.setProperty("--bg-blur", bgBlur + "px");
     root.style.setProperty("--bg-blur-scale", blurScale);
@@ -118,6 +138,18 @@
     root.style.setProperty("--glass-opacity", (glassOpacity / 100).toFixed(3));
     root.style.setProperty("--glass-blur", glassBlur + "px");
     root.style.setProperty("--glass-sheen", (glassSheen / 100).toFixed(3));
+    root.style.setProperty("--ui-text-scale", (uiTextScale / 100).toFixed(3));
+    root.style.setProperty("--event-text-scale", (eventTextScale / 100).toFixed(3));
+
+    if (DCG.i18n && DCG.i18n.setLanguage) {
+      DCG.i18n.setLanguage(language);
+    }
+
+    if (DCG.renderer && DCG.renderer.reflowVisibleEvents) {
+      global.requestAnimationFrame(function () {
+        DCG.renderer.reflowVisibleEvents();
+      });
+    }
 
     if (
       root.classList.contains("is-widget-mode") &&
@@ -162,6 +194,18 @@
 
   function syncFormFromSettings(cfg) {
     if (!dom.mode) return;
+    if (dom.language) {
+      dom.language.value = cfg.language === "ko" || cfg.language === "en" ? cfg.language : "auto";
+    }
+    if (dom.uiTextScale) {
+      dom.uiTextScale.value = String(cfg.ui_text_scale !== undefined ? cfg.ui_text_scale : 100);
+    }
+    if (dom.eventTextScale) {
+      dom.eventTextScale.value = String(cfg.event_text_scale !== undefined ? cfg.event_text_scale : 100);
+    }
+    if (dom.autoTextScale) {
+      dom.autoTextScale.checked = Boolean(cfg.auto_text_scale);
+    }
     dom.mode.value = cfg.background_mode || "default";
     dom.fit.value = cfg.image_fit || "cover";
     dom.color.value = cfg.background_color || "#1c2430";
@@ -174,7 +218,13 @@
       dom.glassSheen.value = String(cfg.glass_sheen !== undefined ? cfg.glass_sheen : 70);
     }
     dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
+    updateUnlockButtonLabel();
     updateDrawerVisibilityAndLabels();
+  }
+
+  function updateUnlockButtonLabel() {
+    if (!dom.btnToggleUnlock) return;
+    dom.btnToggleUnlock.textContent = widgetUnlocked ? tr("btn_unlock_off") : tr("btn_unlock_on");
   }
 
   function updateDrawerVisibilityAndLabels() {
@@ -184,6 +234,12 @@
     dom.fitSection.style.display = mode === "image" ? "flex" : "none";
     dom.solidSection.style.display = mode === "solid" ? "flex" : "none";
 
+    if (dom.lblUiTextScale && dom.uiTextScale) {
+      dom.lblUiTextScale.textContent = dom.uiTextScale.value + "%";
+    }
+    if (dom.lblEventTextScale && dom.eventTextScale) {
+      dom.lblEventTextScale.textContent = dom.eventTextScale.value + "%";
+    }
     dom.lblColor.textContent = dom.color.value;
     dom.lblBgBlur.textContent = dom.bgBlur.value + "px";
     dom.lblBgDarken.textContent = dom.bgDarken.value + "%";
@@ -217,6 +273,10 @@
       glass_sheen: dom.glassSheen ? Number(dom.glassSheen.value) : 70,
       glass_tone: dom.glassTone.value,
       widget_backdrop: "clear",
+      ui_text_scale: dom.uiTextScale ? Number(dom.uiTextScale.value) : 100,
+      event_text_scale: dom.eventTextScale ? Number(dom.eventTextScale.value) : 100,
+      auto_text_scale: dom.autoTextScale ? Boolean(dom.autoTextScale.checked) : false,
+      language: dom.language ? dom.language.value : "auto",
       has_custom_image: Boolean(state.serverSettings.has_custom_image || state.localFilePreviewDataUrl),
       image_version: state.serverSettings.image_version || null
     };
@@ -226,15 +286,14 @@
     updateDrawerVisibilityAndLabels();
     state.draftSettings = readDraftFromForm();
     applyEffectiveAppearance();
+    updateUnlockButtonLabel();
   }
 
   function openDrawer() {
     if (!dom.drawerBackdrop) return;
     state.draftSettings = Object.assign({}, getEffectiveSettings());
     syncFormFromSettings(state.draftSettings);
-    dom.status.textContent = state.weOverrideEnabled
-      ? "Wallpaper Engine 덮어쓰기 모드가 켜져 있습니다."
-      : "";
+    dom.status.textContent = state.weOverrideEnabled ? tr("status_we_override") : "";
     dom.drawerBackdrop.classList.remove("is-hidden");
   }
 
@@ -276,6 +335,7 @@
     }
 
     var inputs = [
+      dom.language, dom.uiTextScale, dom.eventTextScale, dom.autoTextScale,
       dom.mode, dom.fit, dom.color, dom.bgBlur,
       dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassSheen, dom.glassTone
     ];
@@ -291,7 +351,8 @@
         e.stopPropagation();
         if (global.pywebview && global.pywebview.api && global.pywebview.api.toggle_unlock) {
           global.pywebview.api.toggle_unlock().then(function (unlocked) {
-            dom.btnToggleUnlock.textContent = unlocked ? "위치 잠금 (바닥 고정)" : "이동/크기 조절 켜기";
+            widgetUnlocked = Boolean(unlocked);
+            updateUnlockButtonLabel();
           });
         }
       });
@@ -328,7 +389,7 @@
         var file = dom.fileInput.files && dom.fileInput.files[0];
         if (!file) return;
         dom.mode.value = "image";
-        dom.status.textContent = "이미지 업로드 중...";
+        dom.status.textContent = tr("status_uploading");
 
         var reader = new FileReader();
         reader.onload = function (ev) {
@@ -346,10 +407,10 @@
             state.draftSettings = Object.assign({}, saved);
             syncFormFromSettings(saved);
             applyEffectiveAppearance();
-            dom.status.textContent = "이미지 업로드 및 저장 완료";
+            dom.status.textContent = tr("status_uploaded");
           })
           .catch(function (err) {
-            dom.status.textContent = "로컬 미리보기 적용됨 (백엔드 저장 실패: " + (err.message || "오프라인") + ")";
+            dom.status.textContent = tr("status_upload_failed", { err: err.message || "offline" });
           });
       });
     }
@@ -358,7 +419,7 @@
       dom.btnSave.addEventListener("click", function (e) {
         e.stopPropagation();
         var payload = readDraftFromForm();
-        dom.status.textContent = "저장 중...";
+        dom.status.textContent = tr("status_saving");
         DCG.api
           .saveAppearance({
             background_mode: payload.background_mode,
@@ -371,7 +432,11 @@
             glass_blur: payload.glass_blur,
             glass_sheen: payload.glass_sheen,
             glass_tone: payload.glass_tone,
-            widget_backdrop: "clear"
+            widget_backdrop: "clear",
+            ui_text_scale: payload.ui_text_scale,
+            event_text_scale: payload.event_text_scale,
+            auto_text_scale: payload.auto_text_scale,
+            language: payload.language
           })
           .then(function (saved) {
             state.serverSettings = saved;
@@ -379,7 +444,7 @@
             state.localFilePreviewDataUrl = null;
             DCG.storage.saveAppearance(saved);
             applyEffectiveAppearance();
-            dom.status.textContent = "설정이 저장되었습니다.";
+            dom.status.textContent = tr("status_saved");
             closeDrawer(false);
           })
           .catch(function () {
@@ -387,7 +452,7 @@
             state.draftSettings = null;
             DCG.storage.saveAppearance(state.serverSettings);
             applyEffectiveAppearance();
-            dom.status.textContent = "오프라인: 브라우저 저장소에 임시 저장되었습니다.";
+            dom.status.textContent = tr("status_offline_saved");
           });
       });
     }
@@ -404,7 +469,7 @@
             DCG.storage.saveAppearance(defaults);
             syncFormFromSettings(defaults);
             applyEffectiveAppearance();
-            dom.status.textContent = "기본값으로 복원되었습니다.";
+            dom.status.textContent = tr("status_reset");
           })
           .catch(function () {
             var defaults = Object.assign({}, DCG.config.defaultAppearance);
@@ -414,7 +479,7 @@
             DCG.storage.saveAppearance(defaults);
             syncFormFromSettings(defaults);
             applyEffectiveAppearance();
-            dom.status.textContent = "기본값으로 복원되었습니다.";
+            dom.status.textContent = tr("status_reset");
           });
       });
     }
@@ -484,6 +549,16 @@
         state.weOverrides.glass_tone = String(properties.we_glass_tone.value || "dark");
       }
       applyEffectiveAppearance();
+    },
+
+    getLanguageMode: function () {
+      var cfg = getEffectiveSettings();
+      return cfg.language === "ko" || cfg.language === "en" ? cfg.language : "auto";
+    },
+
+    setWidgetUnlockedState: function (unlocked) {
+      widgetUnlocked = Boolean(unlocked);
+      updateUnlockButtonLabel();
     },
 
     closeDrawer: closeDrawer

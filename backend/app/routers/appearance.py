@@ -41,6 +41,10 @@ class AppearanceUpdateRequest(BaseModel):
     glass_sheen: int = Field(default=70, ge=0, le=100)
     glass_tone: Literal["dark", "light"] = "dark"
     widget_backdrop: Literal["clear"] = "clear"
+    ui_text_scale: int = Field(default=100, ge=75, le=150)
+    event_text_scale: int = Field(default=100, ge=75, le=150)
+    auto_text_scale: bool = False
+    language: Literal["auto", "ko", "en"] = "auto"
 
     @field_validator("widget_backdrop", mode="before")
     @classmethod
@@ -165,6 +169,10 @@ async def update_appearance(
         glass_sheen=body.glass_sheen,
         glass_tone=body.glass_tone,
         widget_backdrop="clear",
+        ui_text_scale=body.ui_text_scale,
+        event_text_scale=body.event_text_scale,
+        auto_text_scale=body.auto_text_scale,
+        language=body.language,
         has_custom_image=has_image,
         image_version=current.image_version if has_image else None,
         updated_at=_utc_now_iso(),
@@ -260,6 +268,10 @@ async def upload_background_image(
         glass_sheen=current.glass_sheen,
         glass_tone=current.glass_tone,
         widget_backdrop="clear",
+        ui_text_scale=current.ui_text_scale,
+        event_text_scale=current.event_text_scale,
+        auto_text_scale=current.auto_text_scale,
+        language=current.language,
         has_custom_image=True,
         image_version=version_tag,
         updated_at=_utc_now_iso(),

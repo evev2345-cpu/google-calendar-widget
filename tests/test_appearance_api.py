@@ -93,6 +93,10 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
             "glass_sheen": 85,
             "glass_tone": "light",
             "widget_backdrop": "acrylic",
+            "ui_text_scale": 125,
+            "event_text_scale": 115,
+            "auto_text_scale": True,
+            "language": "en",
         }
         res_save = client.post("/api/appearance", json=update_payload)
         assert res_save.status_code == 200
@@ -105,11 +109,19 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
         assert saved["glass_sheen"] == 85
         assert saved["glass_tone"] == "light"
         assert saved["widget_backdrop"] == "clear"
+        assert saved["ui_text_scale"] == 125
+        assert saved["event_text_scale"] == 115
+        assert saved["auto_text_scale"] is True
+        assert saved["language"] == "en"
 
         # Persisted across GET
         res_after = client.get("/api/appearance")
         assert res_after.json()["bg_darken"] == 35
         assert res_after.json()["glass_sheen"] == 85
+        assert res_after.json()["ui_text_scale"] == 125
+        assert res_after.json()["event_text_scale"] == 115
+        assert res_after.json()["auto_text_scale"] is True
+        assert res_after.json()["language"] == "en"
         assert res_after.json()["widget_backdrop"] == "clear"
 
         # Reset restores defaults while preserving auth and cached events
@@ -118,6 +130,10 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
         assert res_reset.json()["background_mode"] == "default"
         assert res_reset.json()["bg_blur"] == 0
         assert res_reset.json()["glass_sheen"] == 70
+        assert res_reset.json()["ui_text_scale"] == 100
+        assert res_reset.json()["event_text_scale"] == 100
+        assert res_reset.json()["auto_text_scale"] is False
+        assert res_reset.json()["language"] == "auto"
         assert res_reset.json()["widget_backdrop"] == "clear"
 
     assert token_store.has_token() is True

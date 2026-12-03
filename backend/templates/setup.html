@@ -246,6 +246,26 @@
       color: var(--text-muted);
       line-height: 1.5;
     }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .lang-select {
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .lang-select option {
+      background: #141c27;
+      color: #f8fafc;
+    }
     .footer-note {
       text-align: center;
       font-size: 12.5px;
@@ -260,16 +280,23 @@
       <div class="header-row">
         <div>
           <h1>Desktop Calendar Glass</h1>
-          <p class="sub">Google 계정 연결 및 통합 캘린더 관리 (<code>127.0.0.1</code> 로컬 전용)</p>
+          <p id="setup-subtitle" class="sub">Google 계정 연결 및 통합 캘린더 관리 (127.0.0.1 로컬 전용)</p>
         </div>
-        <span id="auth-badge" class="badge">확인 중...</span>
+        <div class="header-actions">
+          <select id="setup-lang-select" class="lang-select" aria-label="Language">
+            <option value="auto" id="opt-lang-auto">자동 (시스템 언어)</option>
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+          </select>
+          <span id="auth-badge" class="badge">확인 중...</span>
+        </div>
       </div>
       <div id="flash-banner" class="banner"></div>
     </section>
 
     <section class="card">
       <div class="header-row">
-        <h2>1. 연결된 Google 계정</h2>
+        <h2 id="setup-accounts-title">1. 연결된 Google 계정</h2>
         <span id="sync-detail" class="muted"></span>
       </div>
       <p id="secret-status" class="sub">OAuth 클라이언트 파일 확인 중...</p>
@@ -283,54 +310,144 @@
       </div>
 
       <div class="tip-box">
-        여러 Google 계정(개인·학교·회사 등)을 추가해 일정을 한 달력에 통합 표시할 수 있습니다.<br />
-        다른 계정 로그인 시 <strong>액세스 차단됨(테스트 중)</strong>이 뜨면 Google Cloud Console →
-        <code>OAuth 동의 화면 → 테스트 사용자</code>에 해당 Gmail을 추가해 주세요.
+        <span id="setup-tip-1">여러 Google 계정(개인·학교·회사 등)을 추가해 일정을 한 달력에 통합 표시할 수 있습니다.</span><br />
+        <span id="setup-tip-2">다른 계정 로그인 시 '액세스 차단됨(테스트 중)'이 뜨면 Google Cloud Console → OAuth 동의 화면 → 테스트 사용자에 해당 이메일을 추가해 주세요.</span>
       </div>
     </section>
 
     <section class="card">
       <div class="header-row">
-        <h2>2. 표시할 캘린더 선택</h2>
+        <h2 id="setup-calendars-title">2. 표시할 캘린더 선택</h2>
         <button id="btn-save-cals" class="btn btn-primary btn-sm" type="button">선택 저장</button>
       </div>
-      <p class="sub">체크한 캘린더의 일정만 바탕화면 위젯에 통합 표시됩니다.</p>
+      <p id="setup-calendars-desc" class="sub">체크한 캘린더의 일정만 바탕화면 위젯에 통합 표시됩니다.</p>
       <div id="calendars-container">
         <p class="muted" style="margin-top:12px;">Google 계정을 연결하면 캘린더 목록이 표시됩니다.</p>
       </div>
     </section>
 
-    <p class="footer-note">
-      투명도 · 유리 광택 · 텍스트 톤 · 창 위치는 바탕화면 위젯 우측 하단 ⚙ 설정 버튼에서 실시간으로 조절할 수 있습니다.
+    <p id="setup-footer-note" class="footer-note">
+      투명도 · 유리 광택 · 텍스트 크기 · 언어 · 창 위치는 바탕화면 위젯 우측 하단 ⚙ 설정 버튼에서 실시간으로 조절할 수 있습니다.
     </p>
   </main>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const flashEl = document.getElementById("flash-banner");
-    function showFlash(message, isError = false) {
-      flashEl.style.display = "block";
-      flashEl.classList.toggle("error", isError);
-      flashEl.textContent = message;
+    const langSelect = document.getElementById("setup-lang-select");
+
+    let bundles = { ko: {}, en: {} };
+    let langMode = "auto";
+    let activeLang = "en";
+    let currentAppearance = null;
+    let lastFlash = null;
+
+    function detectSystemLang() {
+      const primary = ((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase();
+      return primary.startsWith("ko") ? "ko" : "en";
     }
 
-    if (params.get("connected") === "1") {
-      const acc = params.get("account");
-      showFlash(
-        acc
-          ? `Google 계정(${acc})이 연결되고 일정이 동기화되었습니다.`
-          : "Google 계정이 연결되고 일정이 동기화되었습니다."
-      );
-    } else if (params.get("error")) {
-      showFlash("연결 오류: " + params.get("error"), true);
+    function resolveLang(mode) {
+      return mode === "ko" || mode === "en" ? mode : detectSystemLang();
     }
+
+    function t(key, vars) {
+      let str = (bundles[activeLang] && bundles[activeLang][key]) || (bundles.en && bundles.en[key]) || key;
+      if (vars) {
+        str = String(str).replace(/\{(\w+)\}/g, (_m, k) => (vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ""));
+      }
+      return str;
+    }
+
+    function showFlash(key, vars, isError = false) {
+      lastFlash = { key, vars, isError };
+      flashEl.style.display = "block";
+      flashEl.classList.toggle("error", isError);
+      flashEl.textContent = t(key, vars);
+    }
+
+    function applyStaticTranslations() {
+      document.documentElement.lang = activeLang;
+      document.title = t("setup_page_title");
+      document.getElementById("setup-subtitle").textContent = t("setup_subtitle");
+      document.getElementById("opt-lang-auto").textContent = t("lang_auto");
+      document.getElementById("setup-accounts-title").textContent = t("setup_accounts_title");
+      document.getElementById("btn-add-account").textContent = t("setup_add_account");
+      document.getElementById("btn-sync-now").textContent = t("setup_sync_now");
+      document.getElementById("btn-logout-all").textContent = t("setup_logout_all");
+      document.getElementById("setup-tip-1").textContent = t("setup_tip_line1");
+      document.getElementById("setup-tip-2").textContent = t("setup_tip_line2");
+      document.getElementById("setup-calendars-title").textContent = t("setup_calendars_title");
+      document.getElementById("btn-save-cals").textContent = t("setup_save_cals");
+      document.getElementById("setup-calendars-desc").textContent = t("setup_calendars_desc");
+      document.getElementById("setup-footer-note").textContent = t("setup_footer_note");
+      if (lastFlash) {
+        flashEl.textContent = t(lastFlash.key, lastFlash.vars);
+      }
+    }
+
+    async function initI18n() {
+      const [koRes, enRes, appRes] = await Promise.all([
+        fetch("/locales/ko.json").catch(() => null),
+        fetch("/locales/en.json").catch(() => null),
+        fetch("/api/appearance").catch(() => null),
+      ]);
+      if (koRes && koRes.ok) bundles.ko = await koRes.json();
+      if (enRes && enRes.ok) bundles.en = await enRes.json();
+      if (appRes && appRes.ok) {
+        currentAppearance = await appRes.json();
+        langMode = currentAppearance.language || "auto";
+      }
+      activeLang = resolveLang(langMode);
+      langSelect.value = langMode;
+      applyStaticTranslations();
+
+      if (params.get("connected") === "1") {
+        const acc = params.get("account");
+        if (acc) {
+          showFlash("setup_flash_connected", { account: acc });
+        } else {
+          showFlash("setup_flash_connected_generic");
+        }
+      } else if (params.get("error")) {
+        showFlash("setup_flash_error", { error: params.get("error") }, true);
+      }
+    }
+
+    langSelect.addEventListener("change", async () => {
+      langMode = langSelect.value;
+      activeLang = resolveLang(langMode);
+      applyStaticTranslations();
+      await refreshAll();
+      if (currentAppearance) {
+        try {
+          const payload = Object.assign({}, currentAppearance, { language: langMode });
+          delete payload.has_custom_image;
+          delete payload.image_version;
+          const res = await fetch("/api/appearance", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            currentAppearance = await res.json();
+          }
+        } catch (_err) {
+          // Ignore save failure
+        }
+      }
+    });
 
     async function disconnectAccount(accountId) {
       const url = accountId
         ? "/auth/logout?account=" + encodeURIComponent(accountId)
         : "/auth/logout";
       await fetch(url, { method: "POST" });
-      showFlash(accountId ? `계정(${accountId}) 연결이 해제되었습니다.` : "모든 계정 연결이 해제되었습니다.");
+      if (accountId) {
+        showFlash("setup_flash_disconnected", { account: accountId });
+      } else {
+        showFlash("setup_flash_disconnected_all");
+      }
       await refreshAll();
     }
 
@@ -353,12 +470,11 @@
       const btnLogoutAll = document.getElementById("btn-logout-all");
 
       if (health.client_secret_configured) {
-        secretEl.textContent = "OAuth 설정 정상 · 여러 Google 계정을 자유롭게 추가할 수 있습니다.";
+        secretEl.textContent = t("setup_secret_ok");
         btnAdd.style.pointerEvents = "";
         btnAdd.style.opacity = "";
       } else {
-        secretEl.innerHTML =
-          '<code>data/client_secret.json</code> 파일이 없습니다. <code>docs/GOOGLE_OAUTH_SETUP.md</code>를 참고해 배치해 주세요.';
+        secretEl.textContent = t("setup_secret_missing");
         btnAdd.style.pointerEvents = "none";
         btnAdd.style.opacity = "0.45";
       }
@@ -367,24 +483,35 @@
         badge.className = health.sync_status === "reauth_required" ? "badge err" : "badge ok";
         badge.textContent =
           health.sync_status === "reauth_required"
-            ? "재인증 필요"
-            : `계정 ${accounts.length}개 연결됨`;
+            ? t("setup_badge_reauth")
+            : t("setup_badge_connected", { count: accounts.length });
       } else {
         badge.className = "badge warn";
-        badge.textContent = "미연결";
+        badge.textContent = t("setup_badge_unconnected");
       }
 
       btnSync.disabled = accounts.length === 0;
       btnLogoutAll.style.display = accounts.length > 1 ? "inline-flex" : "none";
-      detailEl.textContent = health.last_success_at
-        ? "마지막 동기화: " + new Date(health.last_success_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
-        : "";
+      const localeTag = activeLang === "ko" ? "ko-KR" : "en-US";
+      if (health.last_success_at) {
+        const formatted = new Intl.DateTimeFormat(localeTag, {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        }).format(new Date(health.last_success_at));
+        detailEl.textContent = t("last_sync", { time: formatted });
+      } else {
+        detailEl.textContent = "";
+      }
 
       // Render connected accounts
       const accBox = document.getElementById("accounts-container");
       accBox.innerHTML = "";
       if (!accounts.length) {
-        accBox.innerHTML = '<p class="muted">아직 연결된 Google 계정이 없습니다.</p>';
+        const emptyAcc = document.createElement("p");
+        emptyAcc.className = "muted";
+        emptyAcc.textContent = t("setup_no_accounts");
+        accBox.appendChild(emptyAcc);
       } else {
         for (const acc of accounts) {
           const row = document.createElement("div");
@@ -407,7 +534,7 @@
           const btnDel = document.createElement("button");
           btnDel.type = "button";
           btnDel.className = "btn btn-danger btn-sm";
-          btnDel.textContent = "연결 해제";
+          btnDel.textContent = t("setup_disconnect");
           btnDel.addEventListener("click", () => disconnectAccount(acc.account_id));
 
           row.appendChild(info);
@@ -421,13 +548,17 @@
       const cals = calsData.calendars || [];
       calBox.innerHTML = "";
       if (!cals.length) {
-        calBox.innerHTML = '<p class="muted" style="margin-top:12px;">동기화된 캘린더가 없습니다.</p>';
+        const emptyCal = document.createElement("p");
+        emptyCal.className = "muted";
+        emptyCal.style.marginTop = "12px";
+        emptyCal.textContent = accounts.length ? t("setup_calendars_none") : t("setup_calendars_empty");
+        calBox.appendChild(emptyCal);
         return;
       }
 
       const grouped = new Map();
       for (const cal of cals) {
-        const key = cal.account_email || "연결된 계정";
+        const key = cal.account_email || t("setup_default_group");
         if (!grouped.has(key)) grouped.set(key, []);
         grouped.get(key).push(cal);
       }
@@ -455,7 +586,7 @@
           dot.style.backgroundColor = cal.color;
 
           const text = document.createElement("span");
-          text.textContent = cal.summary + (cal.is_primary ? " (기본)" : "");
+          text.textContent = cal.summary + (cal.is_primary ? t("setup_primary_tag") : "");
 
           label.appendChild(cb);
           label.appendChild(dot);
@@ -469,12 +600,12 @@
     document.getElementById("btn-sync-now").addEventListener("click", async () => {
       const btn = document.getElementById("btn-sync-now");
       btn.disabled = true;
-      btn.textContent = "동기화 중...";
+      btn.textContent = t("setup_syncing");
       try {
         await fetch("/api/sync", { method: "POST" });
-        showFlash("모든 연결된 계정의 일정을 동기화했습니다.");
+        showFlash("setup_flash_synced");
       } finally {
-        btn.textContent = "지금 동기화";
+        btn.textContent = t("setup_sync_now");
         await refreshAll();
       }
     });
@@ -494,10 +625,10 @@
       });
       await fetch("/api/sync", { method: "POST" });
       await refreshAll();
-      showFlash("선택한 캘린더 설정이 저장되고 위젯 일정이 갱신되었습니다.");
+      showFlash("setup_flash_cals_saved");
     });
 
-    refreshAll();
+    initI18n().then(() => refreshAll());
   </script>
 </body>
 </html>

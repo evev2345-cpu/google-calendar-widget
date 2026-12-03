@@ -24,6 +24,10 @@
       glass_sheen: 70,
       glass_tone: "dark",
       widget_backdrop: "clear",
+      ui_text_scale: 100,
+      event_text_scale: 100,
+      auto_text_scale: false,
+      language: "auto",
       has_custom_image: false,
       image_version: null
     }

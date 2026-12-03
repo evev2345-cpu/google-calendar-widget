@@ -6,7 +6,13 @@
   var dom = {};
   var resizeObserver = null;
   var currentGrid = null;
+  var openPopoverCell = null;
   var lastCapacity = 3;
+  var metricProbeEl = null;
+
+  function tr(key, vars) {
+    return DCG.i18n && DCG.i18n.t ? DCG.i18n.t(key, vars) : key;
+  }
 
   function cacheDom() {
     dom.monthTitle = document.getElementById("month-title");
@@ -30,71 +36,68 @@
   }
 
   function formatLastSync(isoString) {
+    if (DCG.i18n && DCG.i18n.formatLastSync) {
+      return DCG.i18n.formatLastSync(isoString);
+    }
     if (!isoString) {
-      return "마지막 동기화: -";
+      return tr("last_sync_empty");
     }
-    var parsed = new Date(isoString);
-    if (isNaN(parsed.getTime())) {
-      return "마지막 동기화: -";
-    }
-    var pad = DCG.engine.pad2;
-    return (
-      "마지막 동기화: " +
-      pad(parsed.getMonth() + 1) +
-      "/" +
-      pad(parsed.getDate()) +
-      " " +
-      pad(parsed.getHours()) +
-      ":" +
-      pad(parsed.getMinutes())
-    );
+    return tr("last_sync_empty");
   }
 
   function renderClock(now) {
-    var pad = DCG.engine.pad2;
-    var hh = pad(now.getHours());
-    var mm = pad(now.getMinutes());
-    var ss = pad(now.getSeconds());
+    if (DCG.i18n && DCG.i18n.formatClock) {
+      dom.liveClock.textContent = DCG.i18n.formatClock(now, DCG.config.showSeconds);
+    } else {
+      var pad = DCG.engine.pad2;
+      var hh = pad(now.getHours());
+      var mm = pad(now.getMinutes());
+      var ss = pad(now.getSeconds());
+      dom.liveClock.textContent = DCG.config.showSeconds ? hh + ":" + mm + ":" + ss : hh + ":" + mm;
+    }
 
-    dom.liveClock.textContent = DCG.config.showSeconds ? hh + ":" + mm + ":" + ss : hh + ":" + mm;
-
-    var dowLabel = DCG.engine.WEEKDAY_LABELS_KO[now.getDay()];
-    dom.liveDate.textContent =
-      now.getFullYear() + ". " + pad(now.getMonth() + 1) + ". " + pad(now.getDate()) + " (" + dowLabel + ")";
+    if (DCG.i18n && DCG.i18n.formatLiveDate) {
+      dom.liveDate.textContent = DCG.i18n.formatLiveDate(now);
+    } else {
+      var pad2 = DCG.engine.pad2;
+      var dowLabel = DCG.engine.WEEKDAY_LABELS_KO[now.getDay()];
+      dom.liveDate.textContent =
+        now.getFullYear() + ". " + pad2(now.getMonth() + 1) + ". " + pad2(now.getDate()) + " (" + dowLabel + ")";
+    }
   }
 
   function mapSyncVisual(syncStatus) {
     var raw = (syncStatus && syncStatus.status) || "demo";
     var pillState = "demo";
-    var label = "데모 일정 모드";
+    var label = tr("sync_demo");
     var hint = "";
 
     if (raw === "connected" || raw === "ok") {
       pillState = "connected";
-      label = "Google Calendar 동기화됨";
+      label = tr("sync_connected");
     } else if (raw === "syncing") {
       pillState = "syncing";
-      label = "동기화 중...";
+      label = tr("sync_syncing");
     } else if (raw === "not_authenticated") {
       pillState = "offline";
-      label = "Google 계정 미연결";
-      hint = DCG.getApiBase() + "/setup 에서 연결";
+      label = tr("sync_not_authenticated");
+      hint = tr("setup_hint_connect", { base: DCG.getApiBase() });
     } else if (raw === "reauth_required" || raw === "reauth") {
       pillState = "reauth";
-      label = "재인증 필요 (캐시 표시)";
-      hint = DCG.getApiBase() + "/setup 에서 재로그인";
+      label = tr("sync_reauth_required");
+      hint = tr("setup_hint_reauth", { base: DCG.getApiBase() });
     } else if (raw === "rate_limited") {
       pillState = "cached";
-      label = "API 할당량 대기 · 캐시 유지";
+      label = tr("sync_rate_limited");
     } else if (raw === "offline" || raw === "offline_cache" || raw === "local_cache") {
       pillState = "offline";
-      label = (syncStatus && syncStatus.message) || "오프라인 · 마지막 캐시 표시";
+      label = raw === "local_cache" ? tr("sync_offline_browser") : tr("sync_offline");
     } else if (raw === "error") {
       pillState = "error";
-      label = "동기화 오류 · 캐시 유지";
+      label = tr("sync_error");
     } else if (raw === "demo") {
       pillState = "demo";
-      label = (syncStatus && syncStatus.message) || "더미 일정 모드";
+      label = tr("sync_demo");
     }
 
     return { pillState: pillState, label: label, hint: hint };
@@ -110,7 +113,7 @@
 
   function setSyncingState() {
     dom.syncPill.setAttribute("data-state", "syncing");
-    dom.syncLabel.textContent = "동기화 중...";
+    dom.syncLabel.textContent = tr("sync_syncing");
   }
 
   function renderLegend(calendars) {
@@ -118,7 +121,7 @@
     if (!Array.isArray(calendars) || calendars.length === 0) {
       var empty = document.createElement("span");
       empty.className = "last-sync-text";
-      empty.textContent = "표시할 캘린더 없음";
+      empty.textContent = tr("no_calendars");
       dom.legendList.appendChild(empty);
       return;
     }
@@ -141,6 +144,23 @@
     }
   }
 
+  function measureRowMetrics() {
+    if (!metricProbeEl) {
+      metricProbeEl = document.createElement("div");
+      metricProbeEl.style.cssText =
+        "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;" +
+        "height:var(--event-row-h);margin-top:var(--event-gap);";
+      document.body.appendChild(metricProbeEl);
+    }
+    var cs = global.getComputedStyle(metricProbeEl);
+    var rowH = parseFloat(cs.height);
+    var gap = parseFloat(cs.marginTop);
+    return {
+      rowHeightPx: Number.isFinite(rowH) && rowH >= 12 ? rowH : 24,
+      gapPx: Number.isFinite(gap) && gap >= 0 ? gap : 4
+    };
+  }
+
   function computeSlotCapacity(eventsContainer) {
     if (!eventsContainer) {
       return lastCapacity;
@@ -150,23 +170,9 @@
       return lastCapacity;
     }
 
-    // Measure actual CSS values using a temporary probe or computed style
-    var styles = global.getComputedStyle(document.documentElement);
-    var rowHeightPx = parseFloat(styles.getPropertyValue("--event-row-h")) || 24;
-    var gapPx = parseFloat(styles.getPropertyValue("--event-gap")) || 4;
-
-    // Fallback: compute from font/viewport if CSS returns clamp string unresolved
-    if (!Number.isFinite(rowHeightPx) || rowHeightPx < 12) {
-      rowHeightPx = Math.max(20, Math.min(40, global.innerHeight * 0.0205));
-    }
-    if (!Number.isFinite(gapPx)) {
-      gapPx = Math.max(3, Math.min(7, global.innerHeight * 0.0035));
-    }
-
-    var probe = eventsContainer.querySelector(".event-item:not(.is-wrapped), .event-more-badge");
-    if (probe && probe.offsetHeight > 10) {
-      rowHeightPx = probe.offsetHeight;
-    }
+    var metrics = measureRowMetrics();
+    var rowHeightPx = metrics.rowHeightPx;
+    var gapPx = metrics.gapPx;
 
     var capacity = Math.floor((containerHeight + gapPx) / (rowHeightPx + gapPx));
     lastCapacity = Math.max(1, capacity);
@@ -191,7 +197,7 @@
     if (evt.is_all_day) {
       var tag = document.createElement("span");
       tag.className = "event-allday-tag";
-      tag.textContent = evt.is_multi_day ? evt.day_index + "/" + evt.total_days : "종일";
+      tag.textContent = evt.is_multi_day ? evt.day_index + "/" + evt.total_days : tr("all_day");
       row.appendChild(tag);
     } else if (evt.start_time) {
       var timeEl = document.createElement("span");
@@ -202,7 +208,7 @@
 
     var titleEl = document.createElement("span");
     titleEl.className = "event-title";
-    titleEl.textContent = evt.title || "(제목 없음)";
+    titleEl.textContent = evt.title || tr("untitled_event");
     row.appendChild(titleEl);
 
     return row;
@@ -264,15 +270,20 @@
   }
 
   function openDayPopover(cell) {
-    var dow = DCG.engine.WEEKDAY_LABELS_KO[cell.dayOfWeek];
-    dom.popoverTitle.textContent =
-      cell.year + "년 " + cell.month + "월 " + cell.day + "일 (" + dow + ")";
+    openPopoverCell = cell;
+    if (DCG.i18n && DCG.i18n.formatPopoverDate) {
+      dom.popoverTitle.textContent = DCG.i18n.formatPopoverDate(cell.year, cell.month, cell.day);
+    } else {
+      var dow = DCG.engine.WEEKDAY_LABELS_KO[cell.dayOfWeek];
+      dom.popoverTitle.textContent =
+        cell.year + "년 " + cell.month + "월 " + cell.day + "일 (" + dow + ")";
+    }
     dom.popoverEvents.innerHTML = "";
 
     if (!cell.events || cell.events.length === 0) {
       var empty = document.createElement("div");
       empty.className = "popover-empty";
-      empty.textContent = "등록된 일정이 없습니다.";
+      empty.textContent = tr("no_events");
       dom.popoverEvents.appendChild(empty);
     } else {
       for (var i = 0; i < cell.events.length; i++) {
@@ -286,12 +297,14 @@
 
         var title = document.createElement("span");
         title.className = "popover-event-title";
-        title.textContent = evt.title || "(제목 없음)";
+        title.textContent = evt.title || tr("untitled_event");
 
         var time = document.createElement("span");
         time.className = "popover-event-time";
         if (evt.is_all_day) {
-          time.textContent = evt.is_multi_day ? "종일 (" + evt.day_index + "/" + evt.total_days + "일차)" : "종일";
+          time.textContent = evt.is_multi_day
+            ? tr("all_day_multi", { day: evt.day_index, total: evt.total_days })
+            : tr("all_day");
         } else {
           time.textContent = evt.end_time ? evt.start_time + " - " + evt.end_time : evt.start_time || "";
         }
@@ -318,7 +331,14 @@
   }
 
   function closeDayPopover() {
+    openPopoverCell = null;
     dom.popoverBackdrop.classList.add("is-hidden");
+  }
+
+  function refreshOpenPopover() {
+    if (openPopoverCell && dom.popoverBackdrop && !dom.popoverBackdrop.classList.contains("is-hidden")) {
+      openDayPopover(openPopoverCell);
+    }
   }
 
   function reflowVisibleEvents() {
@@ -354,7 +374,7 @@
 
   function renderGrid(gridData) {
     currentGrid = gridData;
-    dom.monthTitle.textContent = gridData.monthTitleKo;
+    dom.monthTitle.textContent = gridData.monthTitle || gridData.monthTitleKo;
 
     // Weekday headers
     dom.weekdayRow.innerHTML = "";
@@ -445,6 +465,8 @@
     setSyncingState: setSyncingState,
     renderLegend: renderLegend,
     renderGrid: renderGrid,
+    reflowVisibleEvents: reflowVisibleEvents,
+    refreshOpenPopover: refreshOpenPopover,
     closeDayPopover: closeDayPopover
   };
 })(window);

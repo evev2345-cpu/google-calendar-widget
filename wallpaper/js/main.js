@@ -176,6 +176,9 @@
 
   DCG.setWidgetUnlocked = function (unlocked) {
     document.documentElement.classList.toggle("is-widget-unlocked", Boolean(unlocked));
+    if (DCG.appearance && DCG.appearance.setWidgetUnlockedState) {
+      DCG.appearance.setWidgetUnlockedState(unlocked);
+    }
   };
 
   // Wallpaper Engine User Properties & Lifecycle Integration
@@ -241,6 +244,16 @@
     }
     DCG.appearance.init();
     DCG.renderer.init();
+    if (DCG.i18n && DCG.i18n.init) {
+      DCG.i18n.onChange(function () {
+        DCG.renderer.renderClock(new Date());
+        renderCurrentPayload();
+        if (DCG.renderer.refreshOpenPopover) {
+          DCG.renderer.refreshOpenPopover();
+        }
+      });
+      DCG.i18n.init(DCG.appearance.getLanguageMode());
+    }
     bindControls();
     startTimers();
     loadViewMonth();
