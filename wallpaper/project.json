@@ -1,0 +1,56 @@
+{
+  "title": "Desktop Calendar Glass",
+  "description": "Dark Glassmorphism monthly Google Calendar wallpaper for Wallpaper Engine.",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "blur_strength": {
+        "order": 1,
+        "text": "글래스 블러 강도 (Blur px)",
+        "type": "slider",
+        "min": 0,
+        "max": 28,
+        "value": 18,
+        "editable": true
+      },
+      "bottom_margin": {
+        "order": 2,
+        "text": "하단 여백 - 작업표시줄 회피 (vh)",
+        "type": "slider",
+        "min": 2,
+        "max": 12,
+        "value": 6,
+        "editable": true
+      },
+      "week_start": {
+        "order": 3,
+        "text": "주 시작 요일 (Week Start)",
+        "type": "combo",
+        "options": [
+          { "label": "일요일 시작 (Sun)", "value": 0 },
+          { "label": "월요일 시작 (Mon)", "value": 1 }
+        ],
+        "value": 0
+      },
+      "show_seconds": {
+        "order": 4,
+        "text": "시계 초 표시 (Show Seconds)",
+        "type": "bool",
+        "value": true
+      },
+      "demo_mode": {
+        "order": 5,
+        "text": "데모 일정 강제 사용 (Demo Mode)",
+        "type": "bool",
+        "value": false
+      },
+      "backend_port": {
+        "order": 6,
+        "text": "로컬 백엔드 포트 (Backend Port)",
+        "type": "textinput",
+        "value": "18420"
+      }
+    }
+  }
+}

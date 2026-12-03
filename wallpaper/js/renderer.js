@@ -1,0 +1,423 @@
+(function (global) {
+  "use strict";
+
+  var DCG = (global.DCG = global.DCG || {});
+
+  var dom = {};
+  var resizeObserver = null;
+  var currentGrid = null;
+  var lastCapacity = 3;
+
+  function cacheDom() {
+    dom.monthTitle = document.getElementById("month-title");
+    dom.monthSubtitle = document.getElementById("month-subtitle");
+    dom.weekdayRow = document.getElementById("weekday-row");
+    dom.calendarGrid = document.getElementById("calendar-grid");
+    dom.legendList = document.getElementById("calendar-legend");
+    dom.syncPill = document.getElementById("sync-pill");
+    dom.syncLabel = document.getElementById("sync-status-label");
+    dom.lastSyncText = document.getElementById("last-sync-text");
+    dom.setupHint = document.getElementById("setup-hint");
+    dom.liveClock = document.getElementById("live-clock");
+    dom.liveDate = document.getElementById("live-date");
+    dom.popoverBackdrop = document.getElementById("day-popover-backdrop");
+    dom.popoverTitle = document.getElementById("popover-title");
+    dom.popoverEvents = document.getElementById("popover-events");
+  }
+
+  function applyVisualSettings() {
+    var root = document.documentElement;
+    root.style.setProperty("--glass-blur", DCG.config.blurStrength + "px");
+    root.style.setProperty("--bottom-margin", DCG.config.bottomMarginVh + "vh");
+  }
+
+  function formatLastSync(isoString) {
+    if (!isoString) {
+      return "마지막 동기화: -";
+    }
+    var parsed = new Date(isoString);
+    if (isNaN(parsed.getTime())) {
+      return "마지막 동기화: -";
+    }
+    var pad = DCG.engine.pad2;
+    return (
+      "마지막 동기화: " +
+      pad(parsed.getMonth() + 1) +
+      "/" +
+      pad(parsed.getDate()) +
+      " " +
+      pad(parsed.getHours()) +
+      ":" +
+      pad(parsed.getMinutes())
+    );
+  }
+
+  function renderClock(now) {
+    var pad = DCG.engine.pad2;
+    var hh = pad(now.getHours());
+    var mm = pad(now.getMinutes());
+    var ss = pad(now.getSeconds());
+
+    dom.liveClock.textContent = DCG.config.showSeconds ? hh + ":" + mm + ":" + ss : hh + ":" + mm;
+
+    var dowLabel = DCG.engine.WEEKDAY_LABELS_KO[now.getDay()];
+    dom.liveDate.textContent =
+      now.getFullYear() + ". " + pad(now.getMonth() + 1) + ". " + pad(now.getDate()) + " (" + dowLabel + ")";
+  }
+
+  function mapSyncVisual(syncStatus) {
+    var raw = (syncStatus && syncStatus.status) || "demo";
+    var pillState = "demo";
+    var label = "데모 일정 모드";
+    var hint = "";
+
+    if (raw === "connected" || raw === "ok") {
+      pillState = "connected";
+      label = "Google Calendar 동기화됨";
+    } else if (raw === "syncing") {
+      pillState = "syncing";
+      label = "동기화 중...";
+    } else if (raw === "not_authenticated") {
+      pillState = "offline";
+      label = "Google 계정 미연결";
+      hint = DCG.getApiBase() + "/setup 에서 연결";
+    } else if (raw === "reauth_required" || raw === "reauth") {
+      pillState = "reauth";
+      label = "재인증 필요 (캐시 표시)";
+      hint = DCG.getApiBase() + "/setup 에서 재로그인";
+    } else if (raw === "rate_limited") {
+      pillState = "cached";
+      label = "API 할당량 대기 · 캐시 유지";
+    } else if (raw === "offline" || raw === "offline_cache" || raw === "local_cache") {
+      pillState = "offline";
+      label = (syncStatus && syncStatus.message) || "오프라인 · 마지막 캐시 표시";
+    } else if (raw === "error") {
+      pillState = "error";
+      label = "동기화 오류 · 캐시 유지";
+    } else if (raw === "demo") {
+      pillState = "demo";
+      label = (syncStatus && syncStatus.message) || "더미 일정 모드";
+    }
+
+    return { pillState: pillState, label: label, hint: hint };
+  }
+
+  function renderSyncStatus(syncStatus) {
+    var mapped = mapSyncVisual(syncStatus);
+    dom.syncPill.setAttribute("data-state", mapped.pillState);
+    dom.syncLabel.textContent = mapped.label;
+    dom.setupHint.textContent = mapped.hint;
+    dom.lastSyncText.textContent = formatLastSync(syncStatus && syncStatus.last_success_at);
+  }
+
+  function setSyncingState() {
+    dom.syncPill.setAttribute("data-state", "syncing");
+    dom.syncLabel.textContent = "동기화 중...";
+  }
+
+  function renderLegend(calendars) {
+    dom.legendList.innerHTML = "";
+    if (!Array.isArray(calendars) || calendars.length === 0) {
+      var empty = document.createElement("span");
+      empty.className = "last-sync-text";
+      empty.textContent = "표시할 캘린더 없음";
+      dom.legendList.appendChild(empty);
+      return;
+    }
+
+    for (var i = 0; i < calendars.length; i++) {
+      var cal = calendars[i];
+      var chip = document.createElement("div");
+      chip.className = "legend-item";
+
+      var dot = document.createElement("span");
+      dot.className = "legend-dot";
+      dot.style.backgroundColor = cal.color || cal.background_color || "#3b82f6";
+
+      var name = document.createElement("span");
+      name.textContent = cal.summary || "Calendar";
+
+      chip.appendChild(dot);
+      chip.appendChild(name);
+      dom.legendList.appendChild(chip);
+    }
+  }
+
+  function computeSlotCapacity(eventsContainer) {
+    if (!eventsContainer) {
+      return lastCapacity;
+    }
+    var containerHeight = eventsContainer.clientHeight;
+    if (!containerHeight || containerHeight <= 0) {
+      return lastCapacity;
+    }
+
+    // Measure actual CSS values using a temporary probe or computed style
+    var styles = global.getComputedStyle(document.documentElement);
+    var rowHeightPx = parseFloat(styles.getPropertyValue("--event-row-h")) || 24;
+    var gapPx = parseFloat(styles.getPropertyValue("--event-gap")) || 4;
+
+    // Fallback: compute from font/viewport if CSS returns clamp string unresolved
+    if (!Number.isFinite(rowHeightPx) || rowHeightPx < 12) {
+      rowHeightPx = Math.max(20, Math.min(40, global.innerHeight * 0.0205));
+    }
+    if (!Number.isFinite(gapPx)) {
+      gapPx = Math.max(3, Math.min(7, global.innerHeight * 0.0035));
+    }
+
+    var probe = eventsContainer.querySelector(".event-item, .event-more-badge");
+    if (probe && probe.offsetHeight > 10) {
+      rowHeightPx = probe.offsetHeight;
+    }
+
+    var capacity = Math.floor((containerHeight + gapPx) / (rowHeightPx + gapPx));
+    lastCapacity = Math.max(1, capacity);
+    return lastCapacity;
+  }
+
+  function createEventRow(evt) {
+    var row = document.createElement("div");
+    row.className = "event-item" + (evt.is_all_day ? " is-all-day" : "");
+    row.style.setProperty("--event-color", evt.color || "#3b82f6");
+
+    if (evt.is_all_day) {
+      var tag = document.createElement("span");
+      tag.className = "event-allday-tag";
+      tag.textContent = evt.is_multi_day ? evt.day_index + "/" + evt.total_days : "종일";
+      row.appendChild(tag);
+    } else if (evt.start_time) {
+      var timeEl = document.createElement("span");
+      timeEl.className = "event-time";
+      timeEl.textContent = evt.start_time;
+      row.appendChild(timeEl);
+    }
+
+    var titleEl = document.createElement("span");
+    titleEl.className = "event-title";
+    titleEl.textContent = evt.title || "(제목 없음)";
+    row.appendChild(titleEl);
+
+    return row;
+  }
+
+  function populateCellEvents(eventsContainer, events, cell, capacity) {
+    eventsContainer.innerHTML = "";
+    if (!events || events.length === 0) {
+      return;
+    }
+
+    if (events.length <= capacity) {
+      for (var i = 0; i < events.length; i++) {
+        eventsContainer.appendChild(createEventRow(events[i]));
+      }
+      return;
+    }
+
+    var visibleCount = Math.max(0, capacity - 1);
+    for (var j = 0; j < visibleCount; j++) {
+      eventsContainer.appendChild(createEventRow(events[j]));
+    }
+
+    var remaining = events.length - visibleCount;
+    var moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "event-more-badge";
+    moreBtn.textContent = "+" + remaining;
+    moreBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      openDayPopover(cell);
+    });
+    eventsContainer.appendChild(moreBtn);
+  }
+
+  function openDayPopover(cell) {
+    var dow = DCG.engine.WEEKDAY_LABELS_KO[cell.dayOfWeek];
+    dom.popoverTitle.textContent =
+      cell.year + "년 " + cell.month + "월 " + cell.day + "일 (" + dow + ")";
+    dom.popoverEvents.innerHTML = "";
+
+    if (!cell.events || cell.events.length === 0) {
+      var empty = document.createElement("div");
+      empty.className = "popover-empty";
+      empty.textContent = "등록된 일정이 없습니다.";
+      dom.popoverEvents.appendChild(empty);
+    } else {
+      for (var i = 0; i < cell.events.length; i++) {
+        var evt = cell.events[i];
+        var card = document.createElement("div");
+        card.className = "popover-event-card";
+        card.style.setProperty("--event-color", evt.color || "#3b82f6");
+
+        var top = document.createElement("div");
+        top.className = "popover-event-top";
+
+        var title = document.createElement("span");
+        title.className = "popover-event-title";
+        title.textContent = evt.title || "(제목 없음)";
+
+        var time = document.createElement("span");
+        time.className = "popover-event-time";
+        if (evt.is_all_day) {
+          time.textContent = evt.is_multi_day ? "종일 (" + evt.day_index + "/" + evt.total_days + "일차)" : "종일";
+        } else {
+          time.textContent = evt.end_time ? evt.start_time + " - " + evt.end_time : evt.start_time || "";
+        }
+
+        top.appendChild(title);
+        top.appendChild(time);
+        card.appendChild(top);
+
+        var metaParts = [];
+        if (evt.calendar_name) metaParts.push(evt.calendar_name);
+        if (evt.location) metaParts.push(evt.location);
+        if (metaParts.length > 0) {
+          var meta = document.createElement("div");
+          meta.className = "popover-event-meta";
+          meta.textContent = metaParts.join(" · ");
+          card.appendChild(meta);
+        }
+
+        dom.popoverEvents.appendChild(card);
+      }
+    }
+
+    dom.popoverBackdrop.classList.remove("is-hidden");
+  }
+
+  function closeDayPopover() {
+    dom.popoverBackdrop.classList.add("is-hidden");
+  }
+
+  function reflowVisibleEvents() {
+    if (!currentGrid || !dom.calendarGrid) return;
+    var firstContainer = dom.calendarGrid.querySelector(".day-events");
+    if (!firstContainer) return;
+
+    var capacity = computeSlotCapacity(firstContainer);
+    var containers = dom.calendarGrid.querySelectorAll(".day-events");
+    for (var i = 0; i < containers.length; i++) {
+      var cell = currentGrid.cells[i];
+      if (cell) {
+        populateCellEvents(containers[i], cell.events, cell, capacity);
+      }
+    }
+  }
+
+  function observeGridResize() {
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+    }
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    var firstContainer = dom.calendarGrid.querySelector(".day-events");
+    if (!firstContainer) return;
+
+    resizeObserver = new ResizeObserver(function () {
+      reflowVisibleEvents();
+    });
+    resizeObserver.observe(firstContainer);
+  }
+
+  function renderGrid(gridData) {
+    currentGrid = gridData;
+    dom.monthTitle.textContent = gridData.monthTitleKo;
+    dom.monthSubtitle.textContent = gridData.monthSubtitleEn;
+
+    // Weekday headers
+    dom.weekdayRow.innerHTML = "";
+    for (var h = 0; h < gridData.headers.length; h++) {
+      var hdr = gridData.headers[h];
+      var wCell = document.createElement("div");
+      wCell.className =
+        "weekday-cell" + (hdr.isSun ? " is-sun" : "") + (hdr.isSat ? " is-sat" : "");
+      wCell.textContent = hdr.label;
+      dom.weekdayRow.appendChild(wCell);
+    }
+
+    // Calendar cells
+    dom.calendarGrid.style.setProperty("--grid-rows", String(gridData.rows));
+    dom.calendarGrid.innerHTML = "";
+
+    for (var i = 0; i < gridData.cells.length; i++) {
+      (function (cell) {
+        var el = document.createElement("div");
+        var cls = "day-cell";
+        if (!cell.isCurrentMonth) cls += " is-outside";
+        if (cell.isToday) cls += " is-today";
+        if (cell.isSun) cls += " is-sun";
+        if (cell.isSat) cls += " is-sat";
+        el.className = cls;
+
+        var head = document.createElement("div");
+        head.className = "day-cell-head";
+
+        var num = document.createElement("span");
+        num.className = "day-number";
+        num.textContent = String(cell.day);
+        head.appendChild(num);
+
+        if (cell.isToday) {
+          var badge = document.createElement("span");
+          badge.className = "today-badge";
+          badge.textContent = "TODAY";
+          head.appendChild(badge);
+        }
+
+        var evBox = document.createElement("div");
+        evBox.className = "day-events";
+
+        el.appendChild(head);
+        el.appendChild(evBox);
+
+        el.addEventListener("click", function (e) {
+          e.stopPropagation();
+          openDayPopover(cell);
+        });
+
+        dom.calendarGrid.appendChild(el);
+      })(gridData.cells[i]);
+    }
+
+    // First pass with estimated capacity, then refine once layout settles
+    global.requestAnimationFrame(function () {
+      reflowVisibleEvents();
+      observeGridResize();
+    });
+  }
+
+  DCG.renderer = {
+    init: function () {
+      cacheDom();
+      applyVisualSettings();
+      renderClock(new Date());
+
+      dom.popoverBackdrop.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (e.target === dom.popoverBackdrop) {
+          closeDayPopover();
+        }
+      });
+      var closeBtn = document.getElementById("btn-close-popover");
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function (e) {
+          e.stopPropagation();
+          closeDayPopover();
+        });
+      }
+      var popoverCard = document.getElementById("day-popover");
+      if (popoverCard) {
+        popoverCard.addEventListener("click", function (e) {
+          e.stopPropagation();
+        });
+      }
+    },
+    applyVisualSettings: applyVisualSettings,
+    renderClock: renderClock,
+    renderSyncStatus: renderSyncStatus,
+    setSyncingState: setSyncingState,
+    renderLegend: renderLegend,
+    renderGrid: renderGrid,
+    closeDayPopover: closeDayPopover
+  };
+})(window);

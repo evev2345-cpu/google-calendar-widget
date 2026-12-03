@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desktop Calendar Glass</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/calendar.css" />
+</head>
+<body>
+  <div class="wallpaper-backdrop" aria-hidden="true">
+    <div class="ambient-orb orb-blue"></div>
+    <div class="ambient-orb orb-purple"></div>
+  </div>
+
+  <main class="stage">
+    <section id="calendar-shell" aria-label="월간 구글 캘린더">
+      <!-- 1. 상단: 현재 연월, 실시간 시계, 동기화 상태 -->
+      <header class="cal-header">
+        <div class="header-left">
+          <div class="month-heading">
+            <h1 id="month-title" class="month-title">2026년 12월</h1>
+            <span id="month-subtitle" class="month-subtitle">DECEMBER 2026</span>
+          </div>
+          <div class="nav-controls">
+            <button id="btn-prev-month" class="glass-btn icon-only" type="button" title="이전 달" aria-label="이전 달">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <button id="btn-today" class="glass-btn" type="button" title="이번 달로 이동">오늘</button>
+            <button id="btn-next-month" class="glass-btn icon-only" type="button" title="다음 달" aria-label="다음 달">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <div id="sync-pill" class="sync-pill" data-state="demo" title="Google Calendar 동기화 상태">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="sync-status-label">연결 확인 중...</span>
+          </div>
+          <div class="clock-block">
+            <div id="live-clock" class="live-clock">00:00:00</div>
+            <div id="live-date" class="live-date">2026. 12. 04 (금)</div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. 중앙: 7열 월간 달력 그리드 -->
+      <section class="cal-body" aria-label="월간 달력 그리드">
+        <div id="weekday-row" class="weekday-row" role="row"></div>
+        <div id="calendar-grid" class="calendar-grid" role="grid"></div>
+      </section>
+
+      <!-- 5. 하단: 캘린더 범례 및 마지막 동기화 시간 -->
+      <footer class="cal-footer">
+        <div id="calendar-legend" class="legend-list" aria-label="캘린더 범례"></div>
+        <div class="footer-right">
+          <span id="setup-hint" class="setup-hint"></span>
+          <span id="last-sync-text" class="last-sync-text">마지막 동기화: -</span>
+          <button id="btn-manual-sync" class="glass-btn" type="button" title="지금 동기화">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>동기화</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- 날짜 상세 팝오버 (+N 클릭 또는 날짜 클릭 시 전체 일정 확인) -->
+  <div id="day-popover-backdrop" class="popover-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="popover-title">
+    <div id="day-popover" class="day-popover">
+      <div class="popover-head">
+        <h2 id="popover-title" class="popover-title">2026년 12월 4일</h2>
+        <button id="btn-close-popover" class="glass-btn icon-only" type="button" aria-label="닫기">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="popover-events" class="popover-events"></div>
+    </div>
+  </div>
+
+  <!-- Classic defer scripts (no type="module" for file:// CEF compatibility) -->
+  <script defer src="js/config.js"></script>
+  <script defer src="js/mock-data.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/api.js"></script>
+  <script defer src="js/calendar-engine.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
