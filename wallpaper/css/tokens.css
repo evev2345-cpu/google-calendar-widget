@@ -7,7 +7,8 @@
   --bg-darken: 0.18;
 
   --glass-blur: 24px;
-  --glass-opacity: 0.18;
+  --glass-opacity: 0.32;
+  --glass-sheen: 0.7;
   --glass-tint-rgb: 18, 22, 30;
   --glass-specular: rgba(255, 255, 255, 0.42);
   --glass-specular-soft: rgba(255, 255, 255, 0.18);

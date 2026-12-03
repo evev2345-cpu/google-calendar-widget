@@ -21,6 +21,7 @@
       bg_brightness: 100,
       glass_opacity: 32,
       glass_blur: 24,
+      glass_sheen: 70,
       glass_tone: "dark",
       widget_backdrop: "clear",
       has_custom_image: false,

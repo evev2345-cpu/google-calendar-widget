@@ -38,8 +38,14 @@ class AppearanceUpdateRequest(BaseModel):
     bg_brightness: int = Field(default=100, ge=50, le=150)
     glass_opacity: int = Field(default=32, ge=0, le=80)
     glass_blur: int = Field(default=24, ge=0, le=40)
+    glass_sheen: int = Field(default=70, ge=0, le=100)
     glass_tone: Literal["dark", "light"] = "dark"
-    widget_backdrop: Literal["acrylic", "blur", "clear"] = "clear"
+    widget_backdrop: Literal["clear"] = "clear"
+
+    @field_validator("widget_backdrop", mode="before")
+    @classmethod
+    def normalize_widget_backdrop(cls, _value: object) -> str:
+        return "clear"
 
     @field_validator("background_color")
     @classmethod
@@ -156,8 +162,9 @@ async def update_appearance(
         bg_brightness=body.bg_brightness,
         glass_opacity=body.glass_opacity,
         glass_blur=body.glass_blur,
+        glass_sheen=body.glass_sheen,
         glass_tone=body.glass_tone,
-        widget_backdrop=body.widget_backdrop,
+        widget_backdrop="clear",
         has_custom_image=has_image,
         image_version=current.image_version if has_image else None,
         updated_at=_utc_now_iso(),
@@ -250,8 +257,9 @@ async def upload_background_image(
         bg_brightness=current.bg_brightness,
         glass_opacity=current.glass_opacity,
         glass_blur=current.glass_blur,
+        glass_sheen=current.glass_sheen,
         glass_tone=current.glass_tone,
-        widget_backdrop=current.widget_backdrop,
+        widget_backdrop="clear",
         has_custom_image=True,
         image_version=version_tag,
         updated_at=_utc_now_iso(),

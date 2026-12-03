@@ -113,18 +113,10 @@
         변경 사항은 즉시 미리보기되며, 저장 시 로컬 백엔드(<code>data/appearance.json</code>)에 영구 보관됩니다.
       </p>
       <p class="drawer-note widget-only-field">
-        위젯 투명/블러 스타일 및 유리 투명도를 조절합니다. 뒤쪽 바탕화면이 실시간으로 비칩니다.
+        투명 유리 질감(불투명도·광택·텍스트 톤)과 창 위치를 실시간으로 조절합니다.
       </p>
 
       <div class="drawer-group widget-only-field">
-        <label class="drawer-field">
-          <span class="drawer-field-head">위젯 배경 효과</span>
-          <select id="ui-widget-backdrop" class="drawer-select">
-            <option value="clear">완전 투명 유리 (Clear · 추천)</option>
-            <option value="acrylic">실시간 Acrylic 블러</option>
-            <option value="blur">부드러운 유리 블러 (Blur)</option>
-          </select>
-        </label>
         <div class="drawer-field">
           <span class="drawer-field-head">창 위치 · 크기 및 연결</span>
           <div class="drawer-btn-row">
@@ -191,6 +183,10 @@
         <label class="drawer-field">
           <span class="drawer-field-head"><span>유리 패널 불투명도</span><span id="ui-lbl-glass-opacity">32%</span></span>
           <input id="ui-glass-opacity" class="drawer-range" type="range" min="0" max="80" value="32" />
+        </label>
+        <label class="drawer-field">
+          <span class="drawer-field-head"><span>유리 광택 · 반사 강도</span><span id="ui-lbl-glass-sheen">70%</span></span>
+          <input id="ui-glass-sheen" class="drawer-range" type="range" min="0" max="100" value="70" />
         </label>
         <label class="drawer-field wallpaper-only-field">
           <span class="drawer-field-head"><span>유리 패널 블러</span><span id="ui-lbl-glass-blur">24px</span></span>

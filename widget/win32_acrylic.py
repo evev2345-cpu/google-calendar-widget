@@ -169,17 +169,8 @@ def apply_windows11_acrylic(
         h, DWMWA_SYSTEMBACKDROP_TYPE, ctypes.byref(none_backdrop), ctypes.sizeof(none_backdrop)
     )
 
-    mode = (backdrop_mode or "clear").lower()
-    if mode == "clear":
-        accent_state = 0  # ACCENT_DISABLED (pure crystal-clear glass over live desktop)
-        gradient_color = 0x00000000
-    elif mode == "blur":
-        accent_state = 3  # ACCENT_ENABLE_BLURBEHIND
-        gradient_color = 0x00000000
-    else:
-        accent_state = 4  # ACCENT_ENABLE_ACRYLICBLURBEHIND (always-on blur when unfocused)
-        gradient_color = 0x22262C38 if dark_mode else 0x18FFFFFF
-
+    # Always use crystal-clear DWM sheet glass so WebView2 alpha composites cleanly
+    # over live desktop / Wallpaper Engine backgrounds without dark muddy tinting.
     try:
         user32.SetWindowCompositionAttribute.argtypes = [
             wintypes.HWND,
@@ -188,9 +179,9 @@ def apply_windows11_acrylic(
         user32.SetWindowCompositionAttribute.restype = wintypes.BOOL
 
         accent = _ACCENT_POLICY(
-            AccentState=accent_state,
+            AccentState=0,  # ACCENT_DISABLED (pure crystal-clear glass)
             AccentFlags=0,
-            GradientColor=gradient_color,
+            GradientColor=0x00000000,
             AnimationId=0,
         )
         data = _WINDOWCOMPOSITIONATTRIBDATA(

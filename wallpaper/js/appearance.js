@@ -34,8 +34,8 @@
     dom.bgBrightness = document.getElementById("ui-bg-brightness");
     dom.glassOpacity = document.getElementById("ui-glass-opacity");
     dom.glassBlur = document.getElementById("ui-glass-blur");
+    dom.glassSheen = document.getElementById("ui-glass-sheen");
     dom.glassTone = document.getElementById("ui-glass-tone");
-    dom.widgetBackdrop = document.getElementById("ui-widget-backdrop");
     dom.btnToggleUnlock = document.getElementById("btn-ui-toggle-unlock");
     dom.btnResetPos = document.getElementById("btn-ui-reset-pos");
     dom.btnOpenSetup = document.getElementById("btn-ui-open-setup");
@@ -50,6 +50,7 @@
     dom.lblBgBrightness = document.getElementById("ui-lbl-bg-brightness");
     dom.lblGlassOpacity = document.getElementById("ui-lbl-glass-opacity");
     dom.lblGlassBlur = document.getElementById("ui-lbl-glass-blur");
+    dom.lblGlassSheen = document.getElementById("ui-lbl-glass-sheen");
   }
 
   function weColorToHex(rgbString) {
@@ -99,8 +100,9 @@
     var rawOpacity = Number(cfg.glass_opacity);
     var glassOpacity = Number.isFinite(rawOpacity) ? Math.max(0, Math.min(80, rawOpacity)) : 32;
     var glassBlur = Math.max(0, Math.min(40, Number(cfg.glass_blur) || 0));
+    var rawSheen = Number(cfg.glass_sheen);
+    var glassSheen = Number.isFinite(rawSheen) ? Math.max(0, Math.min(100, rawSheen)) : 70;
     var glassTone = cfg.glass_tone === "light" ? "light" : "dark";
-    var widgetBackdrop = cfg.widget_backdrop || "clear";
     var solidColor = cfg.background_color || "#1c2430";
     var imageFit = cfg.image_fit === "contain" ? "contain" : "cover";
 
@@ -115,6 +117,7 @@
     root.style.setProperty("--bg-darken", (bgDarken / 100).toFixed(3));
     root.style.setProperty("--glass-opacity", (glassOpacity / 100).toFixed(3));
     root.style.setProperty("--glass-blur", glassBlur + "px");
+    root.style.setProperty("--glass-sheen", (glassSheen / 100).toFixed(3));
 
     if (
       root.classList.contains("is-widget-mode") &&
@@ -122,7 +125,7 @@
       global.pywebview.api &&
       global.pywebview.api.set_backdrop
     ) {
-      global.pywebview.api.set_backdrop(widgetBackdrop, glassTone !== "light");
+      global.pywebview.api.set_backdrop("clear", glassTone !== "light");
     }
 
     if (!dom.bgVisual || !dom.bgImageEl) return;
@@ -167,10 +170,10 @@
     dom.bgBrightness.value = String(cfg.bg_brightness !== undefined ? cfg.bg_brightness : 100);
     dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 32);
     dom.glassBlur.value = String(cfg.glass_blur !== undefined ? cfg.glass_blur : 24);
-    dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
-    if (dom.widgetBackdrop) {
-      dom.widgetBackdrop.value = cfg.widget_backdrop || "clear";
+    if (dom.glassSheen) {
+      dom.glassSheen.value = String(cfg.glass_sheen !== undefined ? cfg.glass_sheen : 70);
     }
+    dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
     updateDrawerVisibilityAndLabels();
   }
 
@@ -187,6 +190,9 @@
     dom.lblBgBrightness.textContent = dom.bgBrightness.value + "%";
     dom.lblGlassOpacity.textContent = dom.glassOpacity.value + "%";
     dom.lblGlassBlur.textContent = dom.glassBlur.value + "px";
+    if (dom.lblGlassSheen && dom.glassSheen) {
+      dom.lblGlassSheen.textContent = dom.glassSheen.value + "%";
+    }
 
     var swatches = dom.drawer.querySelectorAll(".drawer-swatch");
     for (var i = 0; i < swatches.length; i++) {
@@ -208,8 +214,9 @@
       bg_brightness: Number(dom.bgBrightness.value),
       glass_opacity: Number(dom.glassOpacity.value),
       glass_blur: Number(dom.glassBlur.value),
+      glass_sheen: dom.glassSheen ? Number(dom.glassSheen.value) : 70,
       glass_tone: dom.glassTone.value,
-      widget_backdrop: dom.widgetBackdrop ? dom.widgetBackdrop.value : "clear",
+      widget_backdrop: "clear",
       has_custom_image: Boolean(state.serverSettings.has_custom_image || state.localFilePreviewDataUrl),
       image_version: state.serverSettings.image_version || null
     };
@@ -270,8 +277,7 @@
 
     var inputs = [
       dom.mode, dom.fit, dom.color, dom.bgBlur,
-      dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassTone,
-      dom.widgetBackdrop
+      dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassSheen, dom.glassTone
     ];
     for (var i = 0; i < inputs.length; i++) {
       if (inputs[i]) {
@@ -363,8 +369,9 @@
             bg_brightness: payload.bg_brightness,
             glass_opacity: payload.glass_opacity,
             glass_blur: payload.glass_blur,
+            glass_sheen: payload.glass_sheen,
             glass_tone: payload.glass_tone,
-            widget_backdrop: payload.widget_backdrop
+            widget_backdrop: "clear"
           })
           .then(function (saved) {
             state.serverSettings = saved;
