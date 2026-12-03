@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Desktop Calendar Glass</title>
+  <link rel="icon" type="image/png" href="icon-120.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --glass: rgba(24, 32, 44, 0.58);
+      --border: rgba(255, 255, 255, 0.16);
+      --hairline: rgba(255, 255, 255, 0.1);
+      --text: rgba(255, 255, 255, 0.95);
+      --sub: rgba(255, 255, 255, 0.74);
+      --muted: rgba(255, 255, 255, 0.52);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "Pretendard Variable", "Pretendard", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 65% 50% at 18% 12%, rgba(212, 189, 160, 0.18), transparent 64%),
+        radial-gradient(ellipse 60% 50% at 85% 18%, rgba(96, 165, 250, 0.22), transparent 64%),
+        linear-gradient(145deg, #0c121b 0%, #152030 48%, #0b1119 100%);
+      padding: 28px 20px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: min(820px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      border-radius: 16px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .lang-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      backdrop-filter: blur(22px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
+    h2 { font-size: 17px; font-weight: 600; margin-bottom: 6px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+    p { font-size: 14.5px; line-height: 1.7; color: var(--sub); }
+    .meta { font-size: 13px; color: var(--muted); }
+    a { color: #93c5fd; }
+    [data-lang="ko"] .en-only { display: none; }
+    [data-lang="en"] .ko-only { display: none; }
+  </style>
+</head>
+<body data-lang="en">
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="./">
+        <img src="icon-120.png" alt="Desktop Calendar Glass" />
+        <span>Desktop Calendar Glass</span>
+      </a>
+      <button id="btn-lang" class="lang-btn" type="button">한국어</button>
+    </nav>
+
+    <article class="card en-only">
+      <div>
+        <h1>Terms of Service</h1>
+        <p class="meta">Effective Date: December 4, 2026 · Application: Desktop Calendar Glass</p>
+      </div>
+      <section>
+        <h2>1. Acceptance of Terms</h2>
+        <p>By downloading or using Desktop Calendar Glass, you agree to these Terms of Service and our <a href="privacy.html">Privacy Policy</a>.</p>
+      </section>
+      <section>
+        <h2>2. Software License</h2>
+        <p>Desktop Calendar Glass is provided as open-source software via GitHub. You may use the software for personal or non-commercial desktop display in accordance with the repository's license.</p>
+      </section>
+      <section>
+        <h2>3. Third-Party Services</h2>
+        <p>Calendar synchronization relies on Google Calendar APIs. Your use of Google services remains subject to Google's Terms of Service and Privacy Policy.</p>
+      </section>
+      <section>
+        <h2>4. Disclaimer of Warranty</h2>
+        <p>The software is provided "AS IS", without warranty of any kind, express or implied. The developer is not liable for missed appointments, API rate limits, or service interruptions.</p>
+      </section>
+      <section>
+        <h2>5. Contact</h2>
+        <p>Questions about these terms may be sent to <a href="mailto:evev2345@gmail.com">evev2345@gmail.com</a>.</p>
+      </section>
+    </article>
+
+    <article class="card ko-only">
+      <div>
+        <h1>이용약관</h1>
+        <p class="meta">시행일: 2026년 12월 4일 · 앱 이름: Desktop Calendar Glass</p>
+      </div>
+      <section>
+        <h2>1. 약관 동의</h2>
+        <p>Desktop Calendar Glass를 다운로드하거나 사용함으로써 본 이용약관 및 <a href="privacy.html">개인정보처리방침</a>에 동의하게 됩니다.</p>
+      </section>
+      <section>
+        <h2>2. 소프트웨어 이용</h2>
+        <p>Desktop Calendar Glass는 GitHub을 통해 제공되는 오픈소스 소프트웨어이며, 저장소의 라이선스 범위 내에서 자유롭게 사용할 수 있습니다.</p>
+      </section>
+      <section>
+        <h2>3. 외부 서비스 연동</h2>
+        <p>일정 동기화는 Google Calendar API를 통해 이루어지며, Google 서비스 이용에는 Google의 이용약관과 개인정보처리방침이 적용됩니다.</p>
+      </section>
+      <section>
+        <h2>4. 면책 조항</h2>
+        <p>본 소프트웨어는 어떠한 명시적·묵시적 보증 없이 "있는 그대로(AS IS)" 제공됩니다. API 할당량 제한, 네트워크 장애, 일정 누락 등으로 인한 손해에 대해 개발자는 책임을 지지 않습니다.</p>
+      </section>
+      <section>
+        <h2>5. 문의</h2>
+        <p>약관 관련 문의는 <a href="mailto:evev2345@gmail.com">evev2345@gmail.com</a>으로 연락해 주세요.</p>
+      </section>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      var lang = ((navigator.language || "en").toLowerCase().indexOf("ko") === 0) ? "ko" : "en";
+      var btn = document.getElementById("btn-lang");
+      function apply() {
+        document.body.setAttribute("data-lang", lang);
+        document.documentElement.lang = lang;
+        btn.textContent = lang === "ko" ? "English" : "한국어";
+      }
+      btn.addEventListener("click", function () {
+        lang = lang === "ko" ? "en" : "ko";
+        apply();
+      });
+      apply();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Desktop Calendar Glass</title>
+  <link rel="icon" type="image/png" href="icon-120.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --glass: rgba(24, 32, 44, 0.58);
+      --border: rgba(255, 255, 255, 0.16);
+      --hairline: rgba(255, 255, 255, 0.1);
+      --text: rgba(255, 255, 255, 0.95);
+      --sub: rgba(255, 255, 255, 0.74);
+      --muted: rgba(255, 255, 255, 0.52);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: "Pretendard Variable", "Pretendard", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse 65% 50% at 18% 12%, rgba(212, 189, 160, 0.18), transparent 64%),
+        radial-gradient(ellipse 60% 50% at 85% 18%, rgba(96, 165, 250, 0.22), transparent 64%),
+        linear-gradient(145deg, #0c121b 0%, #152030 48%, #0b1119 100%);
+      padding: 28px 20px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: min(820px, 100%);
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 12px 18px;
+      border-radius: 16px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .lang-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px;
+      backdrop-filter: blur(22px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; }
+    h2 { font-size: 17px; font-weight: 600; margin-bottom: 6px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+    p, li { font-size: 14.5px; line-height: 1.7; color: var(--sub); }
+    ul { margin-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+    .meta { font-size: 13px; color: var(--muted); }
+    a { color: #93c5fd; }
+    code {
+      background: rgba(255, 255, 255, 0.09);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 0.9em;
+      color: #e2e8f0;
+    }
+    [data-lang="ko"] .en-only { display: none; }
+    [data-lang="en"] .ko-only { display: none; }
+  </style>
+</head>
+<body data-lang="en">
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="./">
+        <img src="icon-120.png" alt="Desktop Calendar Glass" />
+        <span>Desktop Calendar Glass</span>
+      </a>
+      <button id="btn-lang" class="lang-btn" type="button">한국어</button>
+    </nav>
+
+    <article class="card en-only">
+      <div>
+        <h1>Privacy Policy</h1>
+        <p class="meta">Effective Date: December 4, 2026 · Application: Desktop Calendar Glass</p>
+      </div>
+
+      <section>
+        <h2>1. Overview</h2>
+        <p>
+          Desktop Calendar Glass is a local desktop calendar widget for Windows. We are committed to protecting your privacy.
+          All Google Calendar data accessed by the application is processed and stored exclusively on your own computer.
+          The developer does not operate any remote backend server and never collects, transmits, sells, or shares your personal data.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. Google User Data Accessed</h2>
+        <p>
+          When you choose to connect one or more Google accounts, Desktop Calendar Glass requests the following read-only OAuth 2.0 scope:
+        </p>
+        <ul>
+          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — Read-only access to your Google Calendar list (calendar names, colors, primary account email) and event details (event titles, start/end times, all-day flags, and locations) solely to render your monthly calendar widget.</li>
+        </ul>
+        <p>The application never creates, modifies, or deletes your calendars or events.</p>
+      </section>
+
+      <section>
+        <h2>3. How Data Is Stored and Protected</h2>
+        <ul>
+          <li><strong>Local Loopback Only:</strong> The companion service binds strictly to <code>127.0.0.1</code> (localhost) and is not accessible from external networks.</li>
+          <li><strong>Encrypted OAuth Tokens:</strong> Access and refresh tokens are encrypted using Windows Data Protection API (DPAPI) and saved locally in <code>data/token.dpapi</code>.</li>
+          <li><strong>Local Event Cache:</strong> Synced calendar metadata and events are cached locally in <code>data/calendar_cache.db</code> (SQLite) for offline viewing and fast rendering.</li>
+          <li><strong>No Telemetry or Analytics:</strong> Desktop Calendar Glass contains no third-party tracking SDKs, analytics, or advertising.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Google API Services User Data Policy (Limited Use)</h2>
+        <p>
+          Desktop Calendar Glass's use and transfer of information received from Google APIs will adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>,
+          including the Limited Use requirements. Google user data is used strictly to provide and display the desktop calendar widget to the authenticated user and is never transferred to third parties, used for advertising, or used to train AI/ML models.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. Data Deletion and Revoking Access</h2>
+        <ul>
+          <li>You can disconnect any connected account at any time from the local setup page (<code>http://127.0.0.1:18420/setup</code>), which removes the stored token and cached events for that account from your device.</li>
+          <li>You can also revoke Desktop Calendar Glass's access directly from your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google Account Security &amp; Third-Party Connections</a> page.</li>
+          <li>Uninstalling the app and deleting its local <code>data/</code> folder permanently removes all locally stored information.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>6. Contact</h2>
+        <p>
+          If you have any questions about this Privacy Policy, please contact us at
+          <a href="mailto:evev2345@gmail.com">evev2345@gmail.com</a> or open an issue on
+          <a href="https://github.com/evev2345-cpu/google-calendar-widget" target="_blank" rel="noopener">GitHub</a>.
+        </p>
+      </section>
+    </article>
+
+    <article class="card ko-only">
+      <div>
+        <h1>개인정보처리방침</h1>
+        <p class="meta">시행일: 2026년 12월 4일 · 앱 이름: Desktop Calendar Glass</p>
+      </div>
+
+      <section>
+        <h2>1. 개요</h2>
+        <p>
+          Desktop Calendar Glass는 Windows용 로컬 데스크톱 달력 위젯입니다.
+          본 앱이 접근하는 모든 Google Calendar 데이터는 사용자의 PC 내부에서만 처리·보관되며,
+          개발자는 별도의 외부 서버를 운영하지 않고 사용자의 개인정보를 수집, 전송, 판매 또는 제3자에게 공유하지 않습니다.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. 접근하는 Google 사용자 데이터</h2>
+        <p>사용자가 Google 계정을 연결할 때 아래의 읽기 전용 OAuth 2.0 권한만 요청합니다:</p>
+        <ul>
+          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — 바탕화면 월간 달력 위젯 표시를 위해 캘린더 목록(이름, 색상, 기본 이메일)과 일정 정보(제목, 시작/종료 시각, 종일 여부, 위치)를 읽기 전용으로 조회합니다.</li>
+        </ul>
+        <p>본 앱은 사용자의 캘린더나 일정을 생성, 수정, 삭제하지 않습니다.</p>
+      </section>
+
+      <section>
+        <h2>3. 데이터 보관 및 보안</h2>
+        <ul>
+          <li><strong>로컬 전용 동작:</strong> 로컬 백엔드는 본인 PC의 <code>127.0.0.1</code>에만 바인딩되며 외부 네트워크에서 접근할 수 없습니다.</li>
+          <li><strong>암호화된 토큰 저장:</strong> OAuth 액세스/리프레시 토큰은 Windows DPAPI로 암호화되어 로컬 파일(<code>data/token.dpapi</code>)에만 저장됩니다.</li>
+          <li><strong>로컬 캐시:</strong> 오프라인 표시와 빠른 렌더링을 위해 동기화된 일정은 로컬 SQLite 파일(<code>data/calendar_cache.db</code>)에 보관됩니다.</li>
+          <li><strong>추적/광고 없음:</strong> 본 앱에는 외부 분석 도구, 원격 로깅, 광고 SDK가 포함되어 있지 않습니다.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Google API 서비스 사용자 데이터 정책 준수</h2>
+        <p>
+          Desktop Calendar Glass의 Google API 데이터 사용은 제한적 사용(Limited Use) 요건을 포함한
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API 서비스 사용자 데이터 정책</a>을 준수합니다.
+          데이터는 오직 사용자 본인에게 달력 위젯을 표시하는 용도로만 사용되며, 제3자 제공, 광고, AI/ML 학습 등에 사용되지 않습니다.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. 데이터 삭제 및 접근 권한 철회</h2>
+        <ul>
+          <li>로컬 설정 페이지(<code>http://127.0.0.1:18420/setup</code>)에서 언제든지 계정 연결을 해제하면 해당 계정의 토큰과 로컬 캐시가 즉시 삭제됩니다.</li>
+          <li><a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Google 계정 보안 및 서드파티 연결 관리</a> 페이지에서도 직접 권한을 철회할 수 있습니다.</li>
+          <li>앱과 로컬 <code>data/</code> 폴더를 삭제하면 모든 로컬 데이터가 영구 삭제됩니다.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>6. 문의</h2>
+        <p>
+          개인정보처리방침 관련 문의는 <a href="mailto:evev2345@gmail.com">evev2345@gmail.com</a> 또는
+          <a href="https://github.com/evev2345-cpu/google-calendar-widget" target="_blank" rel="noopener">GitHub 저장소</a>로 연락해 주세요.
+        </p>
+      </section>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      var lang = ((navigator.language || "en").toLowerCase().indexOf("ko") === 0) ? "ko" : "en";
+      var btn = document.getElementById("btn-lang");
+      function apply() {
+        document.body.setAttribute("data-lang", lang);
+        document.documentElement.lang = lang;
+        btn.textContent = lang === "ko" ? "English" : "한국어";
+      }
+      btn.addEventListener("click", function () {
+        lang = lang === "ko" ? "en" : "ko";
+        apply();
+      });
+      apply();
+    })();
+  </script>
+</body>
+</html>
