@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "v1.0.0"
 )
 
@@ -56,23 +56,31 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed with exit code $LASTEXITCODE"
 }
 
-Write-Host "[2/3] Adding quick-start guide and empty data directory..."
-New-Item -ItemType Directory -Force -Path (Join-Path $AppDir "data") | Out-Null
-Copy-Item (Join-Path $RepoRoot "docs\GOOGLE_OAUTH_SETUP.md") (Join-Path $AppDir "GOOGLE_OAUTH_SETUP.md") -Force
+Write-Host "[2/3] Adding quick-start guide and bundling desktop OAuth client..."
+$DistDataDir = Join-Path $AppDir "data"
+New-Item -ItemType Directory -Force -Path $DistDataDir | Out-Null
+
+$LocalSecret = Join-Path $RepoRoot "data\client_secret.json"
+if (Test-Path $LocalSecret) {
+    Copy-Item $LocalSecret (Join-Path $DistDataDir "client_secret.json") -Force
+}
 
 $QuickStart = @"
-Desktop Calendar Glass ($Version) - Quick Start
-================================================
+Desktop Calendar Glass ($Version)
+==================================
 
-1. Double-click DesktopCalendarGlass.exe to launch the transparent desktop calendar widget.
-2. Click the bottom-right gear button (or right-click the system tray icon) to adjust:
-   - Language: Auto / Korean / English
-   - Text Size: Overall UI (75%-150%), Event Title & Time (75%-150%), Auto-scale
-   - Glass opacity, sheen, text tone, and window move/resize
-3. To sync your Google Calendar:
-   - Place your Google OAuth Desktop App JSON at: data\client_secret.json
-     (See GOOGLE_OAUTH_SETUP.md for 2-minute setup instructions.)
-   - Open http://127.0.0.1:18420/setup in your browser and connect one or more Google accounts.
+1. DesktopCalendarGlass.exe 를 실행하세요.
+2. 위젯 우측 하단 설정(⚙) → 'Google 연결 설정' (또는 http://127.0.0.1:18420/setup)에서
+   '+ Google 계정 추가'를 눌러 바로 로그인하면 일정이 동기화됩니다.
+3. 설정(⚙)에서 언어(한국어/English), 텍스트 크기(75%~150%), 유리 투명도, 창 위치를
+   실시간으로 조절할 수 있습니다.
+
+---
+
+1. Double-click DesktopCalendarGlass.exe to launch the widget.
+2. Open Settings (⚙) → 'Google Account Setup' (or http://127.0.0.1:18420/setup) and
+   click '+ Add Google Account' to sign in and sync your calendars.
+3. Adjust language, text size (75%-150%), glass opacity, and window position in real time.
 
 Website: https://evev2345-cpu.github.io/google-calendar-widget/
 GitHub:  https://github.com/evev2345-cpu/google-calendar-widget
