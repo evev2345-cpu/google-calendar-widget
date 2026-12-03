@@ -97,10 +97,10 @@
     var bgDarken = Math.max(0, Math.min(70, Number(cfg.bg_darken) || 0));
     var bgBrightness = Math.max(50, Math.min(150, Number(cfg.bg_brightness) || 100));
     var rawOpacity = Number(cfg.glass_opacity);
-    var glassOpacity = Number.isFinite(rawOpacity) ? Math.max(0, Math.min(60, rawOpacity)) : 14;
+    var glassOpacity = Number.isFinite(rawOpacity) ? Math.max(0, Math.min(80, rawOpacity)) : 32;
     var glassBlur = Math.max(0, Math.min(40, Number(cfg.glass_blur) || 0));
     var glassTone = cfg.glass_tone === "light" ? "light" : "dark";
-    var widgetBackdrop = cfg.widget_backdrop || "acrylic";
+    var widgetBackdrop = cfg.widget_backdrop || "clear";
     var solidColor = cfg.background_color || "#1c2430";
     var imageFit = cfg.image_fit === "contain" ? "contain" : "cover";
 
@@ -165,11 +165,11 @@
     dom.bgBlur.value = String(cfg.bg_blur !== undefined ? cfg.bg_blur : 0);
     dom.bgDarken.value = String(cfg.bg_darken !== undefined ? cfg.bg_darken : 18);
     dom.bgBrightness.value = String(cfg.bg_brightness !== undefined ? cfg.bg_brightness : 100);
-    dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 14);
+    dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 32);
     dom.glassBlur.value = String(cfg.glass_blur !== undefined ? cfg.glass_blur : 24);
     dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
     if (dom.widgetBackdrop) {
-      dom.widgetBackdrop.value = cfg.widget_backdrop || "acrylic";
+      dom.widgetBackdrop.value = cfg.widget_backdrop || "clear";
     }
     updateDrawerVisibilityAndLabels();
   }
@@ -209,7 +209,7 @@
       glass_opacity: Number(dom.glassOpacity.value),
       glass_blur: Number(dom.glassBlur.value),
       glass_tone: dom.glassTone.value,
-      widget_backdrop: dom.widgetBackdrop ? dom.widgetBackdrop.value : "acrylic",
+      widget_backdrop: dom.widgetBackdrop ? dom.widgetBackdrop.value : "clear",
       has_custom_image: Boolean(state.serverSettings.has_custom_image || state.localFilePreviewDataUrl),
       image_version: state.serverSettings.image_version || null
     };

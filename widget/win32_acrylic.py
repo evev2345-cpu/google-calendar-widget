@@ -169,7 +169,7 @@ def apply_windows11_acrylic(
         h, DWMWA_SYSTEMBACKDROP_TYPE, ctypes.byref(none_backdrop), ctypes.sizeof(none_backdrop)
     )
 
-    mode = (backdrop_mode or "acrylic").lower()
+    mode = (backdrop_mode or "clear").lower()
     if mode == "clear":
         accent_state = 0  # ACCENT_DISABLED (pure crystal-clear glass over live desktop)
         gradient_color = 0x00000000
@@ -178,7 +178,7 @@ def apply_windows11_acrylic(
         gradient_color = 0x00000000
     else:
         accent_state = 4  # ACCENT_ENABLE_ACRYLICBLURBEHIND (always-on blur when unfocused)
-        gradient_color = 0x0810141C if dark_mode else 0x08F4F8FC
+        gradient_color = 0x22262C38 if dark_mode else 0x18FFFFFF
 
     try:
         user32.SetWindowCompositionAttribute.argtypes = [
@@ -189,7 +189,7 @@ def apply_windows11_acrylic(
 
         accent = _ACCENT_POLICY(
             AccentState=accent_state,
-            AccentFlags=2 if accent_state != 0 else 0,
+            AccentFlags=0,
             GradientColor=gradient_color,
             AnimationId=0,
         )

@@ -154,14 +154,14 @@ def _load_initial_appearance() -> tuple[str, bool]:
     if APPEARANCE_PATH.is_file():
         try:
             raw = json.loads(APPEARANCE_PATH.read_text(encoding="utf-8"))
-            backdrop = str(raw.get("widget_backdrop", "acrylic")).lower()
+            backdrop = str(raw.get("widget_backdrop", "clear")).lower()
             if backdrop not in ("acrylic", "blur", "clear"):
-                backdrop = "acrylic"
+                backdrop = "clear"
             dark_mode = raw.get("glass_tone", "dark") != "light"
             return backdrop, dark_mode
         except Exception:
             pass
-    return "acrylic", True
+    return "clear", True
 
 
 class WidgetController:

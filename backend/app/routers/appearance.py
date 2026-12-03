@@ -36,10 +36,10 @@ class AppearanceUpdateRequest(BaseModel):
     bg_blur: int = Field(default=0, ge=0, le=30)
     bg_darken: int = Field(default=18, ge=0, le=70)
     bg_brightness: int = Field(default=100, ge=50, le=150)
-    glass_opacity: int = Field(default=14, ge=0, le=60)
+    glass_opacity: int = Field(default=32, ge=0, le=80)
     glass_blur: int = Field(default=24, ge=0, le=40)
     glass_tone: Literal["dark", "light"] = "dark"
-    widget_backdrop: Literal["acrylic", "blur", "clear"] = "acrylic"
+    widget_backdrop: Literal["acrylic", "blur", "clear"] = "clear"
 
     @field_validator("background_color")
     @classmethod

@@ -114,7 +114,7 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
         assert res_reset.status_code == 200
         assert res_reset.json()["background_mode"] == "default"
         assert res_reset.json()["bg_blur"] == 0
-        assert res_reset.json()["widget_backdrop"] == "acrylic"
+        assert res_reset.json()["widget_backdrop"] == "clear"
 
     assert token_store.has_token() is True
     assert len(db.get_events_in_range(date(2026, 12, 1), date(2026, 12, 31))) == 1
