@@ -43,9 +43,19 @@ python -m venv .venv
    ```
 3. 브라우저에서 **`http://127.0.0.1:18420/setup`** 에 접속해 **Google 계정 연결** 및 표시할 캘린더를 선택합니다.
 
-### 4. Wallpaper Engine 적용 및 Windows 자동 실행
-- Wallpaper Engine 적용: [`docs/WALLPAPER_ENGINE_SETUP.md`](docs/WALLPAPER_ENGINE_SETUP.md)
+### 4. Wallpaper Engine 적용 또는 데스크톱 위젯 모드
+- Wallpaper Engine 배경화면으로 적용: [`docs/WALLPAPER_ENGINE_SETUP.md`](docs/WALLPAPER_ENGINE_SETUP.md)
 - Windows 부팅 시 백엔드 자동 실행: [`docs/AUTOSTART_WINDOWS.md`](docs/AUTOSTART_WINDOWS.md)
+
+### 5. 데스크톱 위젯 모드 (Wallpaper Engine 위에 띄우기)
+기존 Wallpaper Engine 배경화면(움직이는 영상/씬 등)을 유지한 채 그 위에 투명 유리 달력만 올려둘 수 있습니다.
+- 수동 실행: `scripts\start-widget.bat` (또는 `scripts\run-widget-hidden.vbs`)
+- Windows 부팅 시 위젯 자동 실행 등록:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File .\scripts\install-widget-autostart.ps1 -StartNow
+  ```
+- 자동 실행 해제: `.\scripts\uninstall-widget-autostart.ps1`
+- 시스템 트레이 아이콘 우클릭 메뉴에서 **이동 / 크기 조절 모드**, **기본 위치로 복원 (중앙 80%)**, **설정 열기 (/setup)**, **새로고침**, **종료**를 제어할 수 있습니다.
 
 ---
 

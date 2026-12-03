@@ -146,7 +146,37 @@
         DCG.appearance.closeDrawer(true);
       }
     });
+
+    // Widget drag/resize bindings when unlocked via system tray
+    var headerEl = document.querySelector(".cal-header");
+    var resizeGripEl = document.getElementById("widget-resize-grip");
+    if (headerEl) {
+      headerEl.addEventListener("mousedown", function (e) {
+        if (e.button !== 0) return;
+        if (!document.documentElement.classList.contains("is-widget-unlocked")) return;
+        if (e.target && e.target.closest("button, a, input, select")) return;
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.start_drag) {
+          e.preventDefault();
+          global.pywebview.api.start_drag();
+        }
+      });
+    }
+    if (resizeGripEl) {
+      resizeGripEl.addEventListener("mousedown", function (e) {
+        if (e.button !== 0) return;
+        if (!document.documentElement.classList.contains("is-widget-unlocked")) return;
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.start_resize) {
+          e.preventDefault();
+          e.stopPropagation();
+          global.pywebview.api.start_resize();
+        }
+      });
+    }
   }
+
+  DCG.setWidgetUnlocked = function (unlocked) {
+    document.documentElement.classList.toggle("is-widget-unlocked", Boolean(unlocked));
+  };
 
   // Wallpaper Engine User Properties & Lifecycle Integration
   global.wallpaperPropertyListener = {
@@ -205,6 +235,10 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
+    var searchParams = new URLSearchParams(global.location.search || "");
+    if (searchParams.get("widget") === "1") {
+      document.documentElement.classList.add("is-widget-mode");
+    }
     DCG.appearance.init();
     DCG.renderer.init();
     bindControls();

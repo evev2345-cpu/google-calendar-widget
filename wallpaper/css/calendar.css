@@ -788,3 +788,59 @@ body {
   color: var(--text-secondary);
   min-height: 16px;
 }
+
+/* =========================================================
+   Desktop Widget Mode (?widget=1) + Windows 11 Acrylic
+   ========================================================= */
+html.is-widget-mode,
+html.is-widget-mode body {
+  background: transparent !important;
+}
+
+html.is-widget-mode .bg-layer,
+html.is-widget-mode .bg-scrim-layer {
+  display: none !important;
+}
+
+html.is-widget-mode .stage {
+  padding: 0;
+}
+
+html.is-widget-mode #calendar-shell {
+  width: 100vw;
+  height: 100vh;
+  border-radius: 12px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 1px 0 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.widget-resize-grip {
+  display: none;
+}
+
+html.is-widget-mode.is-widget-unlocked #calendar-shell {
+  outline: 2px dashed rgba(96, 165, 250, 0.72);
+  outline-offset: -2px;
+}
+
+html.is-widget-mode.is-widget-unlocked .cal-header {
+  cursor: move;
+}
+
+html.is-widget-mode.is-widget-unlocked .widget-resize-grip {
+  display: block;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 18px;
+  height: 18px;
+  z-index: 10;
+  cursor: nwse-resize;
+  border-right: 3px solid rgba(255, 255, 255, 0.72);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.72);
+  border-bottom-right-radius: 6px;
+}
