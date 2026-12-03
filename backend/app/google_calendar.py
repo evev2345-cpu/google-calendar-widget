@@ -34,6 +34,14 @@ class GoogleCalendarClient:
             cache_discovery=False,
         )
 
+    def get_primary_email(self) -> str | None:
+        try:
+            resp = self._service.calendarList().get(calendarId="primary").execute()
+            email = resp.get("id")
+            return str(email) if email else None
+        except Exception:
+            return None
+
     def list_calendars(self) -> list[dict[str, Any]]:
         calendars: list[dict[str, Any]] = []
         page_token: str | None = None

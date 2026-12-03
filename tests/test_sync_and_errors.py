@@ -155,3 +155,80 @@ def test_sync_handles_reauth_and_rate_limit_backoff(tmp_path):
     view = asyncio.run(svc_reauth.get_month_view(2026, 12))
     assert len(view["events"]) == 2
     assert view["sync_status"]["status"] == "reauth_required"
+
+
+def test_multi_account_sync_and_individual_logout(tmp_path):
+    from app.token_store import TokenStore
+
+    settings = _make_settings(tmp_path)
+    db = CacheDB(settings.db_path)
+    store = TokenStore(settings.token_path)
+    store.save_account("alice@gmail.com", {"token": "t-alice", "refresh_token": "r-alice"})
+    store.save_account("bob@work.com", {"token": "t-bob", "refresh_token": "r-bob"})
+
+    class MultiFakeAuth:
+        def is_authenticated(self):
+            return len(store.load_accounts()) > 0
+
+        def is_client_secret_configured(self):
+            return True
+
+        def list_accounts(self):
+            return [{"account_id": aid, "has_refresh_token": True} for aid in store.list_account_ids()]
+
+        def get_valid_credentials(self, account_id=None):
+            return account_id
+
+        def logout(self, account_id=None):
+            if account_id:
+                store.delete_account(account_id)
+            else:
+                store.delete_token()
+
+    class PerAccountClient:
+        def __init__(self, account_id: str) -> None:
+            self.account_id = account_id
+
+        def list_calendars(self):
+            return [
+                {
+                    "id": "primary",
+                    "summary": self.account_id,
+                    "background_color": "#3b82f6" if "alice" in self.account_id else "#10b981",
+                    "foreground_color": "#ffffff",
+                    "is_primary": True,
+                    "selected": 1,
+                }
+            ]
+
+        def get_event_colors(self):
+            return {}
+
+        def list_events(self, calendar_id: str, time_min_iso: str, time_max_iso: str):
+            return [
+                {
+                    "id": f"evt-{self.account_id}",
+                    "status": "confirmed",
+                    "summary": f"{self.account_id} 회의",
+                    "start": {"dateTime": "2026-12-04T10:00:00+09:00"},
+                    "end": {"dateTime": "2026-12-04T11:00:00+09:00"},
+                }
+            ]
+
+    auth = MultiFakeAuth()
+    svc = SyncService(settings, db, auth, client_factory=lambda acc: PerAccountClient(acc))
+    state = asyncio.run(svc.sync_month(2026, 12, force=True))
+    assert state["status"] == "connected"
+
+    view = asyncio.run(svc.get_month_view(2026, 12))
+    titles = {e["title"] for e in view["events"]}
+    assert titles == {"alice@gmail.com 회의", "bob@work.com 회의"}
+
+    # Disconnect only bob@work.com -> alice@gmail.com stays intact
+    auth.logout("bob@work.com")
+    db.delete_account_data("bob@work.com")
+    asyncio.run(svc.sync_month(2026, 12, force=True))
+
+    view_after = asyncio.run(svc.get_month_view(2026, 12))
+    assert [e["title"] for e in view_after["events"]] == ["alice@gmail.com 회의"]
+    assert store.list_account_ids() == ["alice@gmail.com"]

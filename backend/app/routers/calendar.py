@@ -41,6 +41,17 @@ async def get_month_calendar(
     return MonthCalendarResponse(**payload)
 
 
+@router.get("/accounts")
+async def list_accounts(request: Request) -> dict:
+    auth_manager = request.app.state.auth_manager
+    accounts = (
+        auth_manager.list_accounts()
+        if hasattr(auth_manager, "list_accounts")
+        else []
+    )
+    return {"accounts": accounts}
+
+
 @router.get("/calendars")
 async def list_calendars(request: Request) -> dict:
     db = request.app.state.db
@@ -53,6 +64,7 @@ async def list_calendars(request: Request) -> dict:
                 "color": c["background_color"],
                 "is_primary": bool(c["is_primary"]),
                 "selected": bool(c["selected"]),
+                "account_email": c.get("account_email", ""),
             }
             for c in calendars
         ]

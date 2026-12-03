@@ -42,9 +42,12 @@ async def auth_callback(
     auth_manager = request.app.state.auth_manager
     sync_service = request.app.state.sync_service
     try:
-        auth_manager.exchange_code(state=state, code=code)
+        account_id, _creds = auth_manager.exchange_code(state=state, code=code)
         await sync_service.sync_current_window(force=True)
-        return RedirectResponse(url="/setup?connected=1", status_code=302)
+        return RedirectResponse(
+            url=f"/setup?connected=1&account={quote(account_id)}",
+            status_code=302,
+        )
     except OAuthStateError as exc:
         return RedirectResponse(url=f"/setup?error={quote(str(exc))}", status_code=302)
     except Exception as exc:
@@ -54,18 +57,40 @@ async def auth_callback(
 
 
 @router.post("/logout")
-async def auth_logout(request: Request) -> dict:
+async def auth_logout(
+    request: Request,
+    account: str | None = Query(default=None),
+) -> dict:
     auth_manager = request.app.state.auth_manager
     db = request.app.state.db
-    auth_manager.logout()
-    db.clear_all_calendar_data()
-    db.update_sync_state(
-        status="not_authenticated",
-        last_success_at=None,
-        error_code=None,
-        error_message=None,
-        backoff_until=None,
-        consecutive_failures=0,
-        preserve_last_success=False,
-    )
-    return {"ok": True}
+    sync_service = request.app.state.sync_service
+
+    if account:
+        auth_manager.logout(account_id=account)
+        db.delete_account_data(account)
+        if auth_manager.is_authenticated():
+            await sync_service.sync_current_window(force=True)
+        else:
+            db.clear_all_calendar_data()
+            db.update_sync_state(
+                status="not_authenticated",
+                last_success_at=None,
+                error_code=None,
+                error_message=None,
+                backoff_until=None,
+                consecutive_failures=0,
+                preserve_last_success=False,
+            )
+    else:
+        auth_manager.logout()
+        db.clear_all_calendar_data()
+        db.update_sync_state(
+            status="not_authenticated",
+            last_success_at=None,
+            error_code=None,
+            error_message=None,
+            backoff_until=None,
+            consecutive_failures=0,
+            preserve_last_success=False,
+        )
+    return {"ok": True, "authenticated": auth_manager.is_authenticated()}

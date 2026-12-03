@@ -104,6 +104,20 @@ class CacheDB:
                     """
                 )
 
+            # Schema migration for multi-account calendar columns
+            cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(calendars)").fetchall()
+            }
+            if "account_email" not in cols:
+                conn.execute(
+                    "ALTER TABLE calendars ADD COLUMN account_email TEXT NOT NULL DEFAULT ''"
+                )
+            if "google_calendar_id" not in cols:
+                conn.execute(
+                    "ALTER TABLE calendars ADD COLUMN google_calendar_id TEXT NOT NULL DEFAULT ''"
+                )
+
     def upsert_calendars(self, calendars: list[dict[str, Any]]) -> None:
         """Upsert calendars while preserving user's existing selection preference."""
         now = utc_now_iso()
@@ -115,20 +129,27 @@ class CacheDB:
             }
             for cal in calendars:
                 cid = cal["id"]
-                selected = existing_selected.get(cid, int(cal.get("selected", 1)))
+                gcal_id = cal.get("google_calendar_id") or cid
+                account_email = cal.get("account_email", "")
+                selected = existing_selected.get(
+                    cid,
+                    existing_selected.get(gcal_id, int(cal.get("selected", 1))),
+                )
                 conn.execute(
                     """
                     INSERT INTO calendars (
                         id, summary, background_color, foreground_color,
-                        is_primary, selected, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        is_primary, selected, updated_at, account_email, google_calendar_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         summary = excluded.summary,
                         background_color = excluded.background_color,
                         foreground_color = excluded.foreground_color,
                         is_primary = excluded.is_primary,
                         selected = ?,
-                        updated_at = excluded.updated_at
+                        updated_at = excluded.updated_at,
+                        account_email = excluded.account_email,
+                        google_calendar_id = excluded.google_calendar_id
                     """,
                     (
                         cid,
@@ -138,6 +159,8 @@ class CacheDB:
                         1 if cal.get("is_primary") else 0,
                         selected,
                         now,
+                        account_email,
+                        gcal_id,
                         selected,
                     ),
                 )
@@ -149,6 +172,14 @@ class CacheDB:
                 )
             else:
                 conn.execute("DELETE FROM calendars")
+
+    def delete_account_data(self, account_email: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "DELETE FROM calendars WHERE account_email = ?",
+                (account_email,),
+            )
+            conn.execute("DELETE FROM month_windows")
 
     def set_calendar_selections(self, selected_ids: list[str]) -> None:
         selected_set = set(selected_ids)
@@ -162,10 +193,13 @@ class CacheDB:
                 )
 
     def list_calendars(self, selected_only: bool = False) -> list[dict[str, Any]]:
-        query = "SELECT id, summary, background_color, foreground_color, is_primary, selected, updated_at FROM calendars"
+        query = (
+            "SELECT id, summary, background_color, foreground_color, "
+            "is_primary, selected, updated_at, account_email, google_calendar_id FROM calendars"
+        )
         if selected_only:
             query += " WHERE selected = 1"
-        query += " ORDER BY is_primary DESC, summary COLLATE NOCASE ASC"
+        query += " ORDER BY account_email COLLATE NOCASE ASC, is_primary DESC, summary COLLATE NOCASE ASC"
         with self._connect() as conn:
             rows = conn.execute(query).fetchall()
             return [dict(r) for r in rows]

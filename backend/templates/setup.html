@@ -3,424 +3,466 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Desktop Calendar Glass — 연결 및 설정</title>
+  <title>Desktop Calendar Glass — Google 계정 연결</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #050a18;
-      --panel: rgba(14, 24, 52, 0.78);
-      --border: rgba(148, 184, 255, 0.2);
-      --text: #f1f5ff;
-      --muted: #94a9d8;
-      --blue: #3b82f6;
-      --purple: #8b5cf6;
-      --green: #34d399;
-      --amber: #fbbf24;
-      --red: #f87171;
+      --bg-base: #0c1118;
+      --glass-bg: rgba(24, 30, 42, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --hairline: rgba(255, 255, 255, 0.1);
+      --text: rgba(255, 255, 255, 0.95);
+      --text-sub: rgba(255, 255, 255, 0.7);
+      --text-muted: rgba(255, 255, 255, 0.48);
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
       min-height: 100vh;
-      font-family: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif;
+      font-family: "Pretendard Variable", "Pretendard", "Segoe UI Variable", "Segoe UI", "Malgun Gothic", sans-serif;
       color: var(--text);
       background:
-        radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.24), transparent 40%),
-        radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.22), transparent 45%),
-        linear-gradient(135deg, #040814, #091228 55%, #0d1938);
+        radial-gradient(ellipse 65% 50% at 18% 12%, rgba(212, 189, 160, 0.18), transparent 65%),
+        radial-gradient(ellipse 60% 50% at 85% 18%, rgba(118, 164, 198, 0.22), transparent 65%),
+        linear-gradient(145deg, #0d121a 0%, #141d28 52%, #0c1118 100%);
       display: flex;
       justify-content: center;
-      padding: 40px 20px;
+      padding: 44px 20px 60px;
+      -webkit-font-smoothing: antialiased;
     }
     .container {
-      width: min(820px, 100%);
+      width: min(700px, 100%);
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
     .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 24px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      position: relative;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 24px 26px;
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 26px;
-      background: linear-gradient(90deg, #fff, #93c5fd, #c4b5fd);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-    h2 { margin: 0 0 14px; font-size: 18px; }
-    p { margin: 6px 0; color: var(--muted); line-height: 1.55; }
-    code {
-      background: rgba(255, 255, 255, 0.08);
-      padding: 2px 7px;
-      border-radius: 6px;
-      color: #bfdbfe;
-      font-family: "Cascadia Mono", Consolas, monospace;
-      font-size: 0.92em;
-    }
-    .row {
+    .header-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .sub {
+      margin-top: 5px;
+      font-size: 13.5px;
+      color: var(--text-sub);
+      line-height: 1.5;
+    }
+    .muted {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 0.9em;
+      color: rgba(255, 255, 255, 0.88);
     }
     .badge {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
+      gap: 7px;
+      padding: 5px 11px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 600;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--glass-border);
     }
-    .badge.ok { border-color: rgba(52, 211, 153, 0.5); color: var(--green); }
-    .badge.warn { border-color: rgba(251, 191, 36, 0.5); color: var(--amber); }
-    .badge.err { border-color: rgba(248, 113, 113, 0.5); color: var(--red); }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .badge.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.4); }
+    .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.4); }
+    .badge.err { color: var(--err); border-color: rgba(248, 113, 113, 0.45); }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
     .btn {
-      border: 1px solid var(--border);
+      appearance: none;
+      border: 1px solid var(--glass-border);
       background: rgba(255, 255, 255, 0.08);
       color: var(--text);
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 14px;
+      border-radius: 11px;
+      padding: 9px 15px;
+      font-family: inherit;
+      font-size: 13.5px;
       font-weight: 600;
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
     .btn-primary {
-      background: linear-gradient(135deg, var(--blue), var(--purple));
+      background: rgba(255, 255, 255, 0.92);
+      color: #11161f;
       border-color: transparent;
+      box-shadow: none;
     }
+    .btn-primary:hover { background: #ffffff; }
     .btn-danger {
-      border-color: rgba(248, 113, 113, 0.45);
+      border-color: rgba(248, 113, 113, 0.35);
       color: #fecaca;
     }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .cal-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .btn-danger:hover { background: rgba(248, 113, 113, 0.16); }
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 12.5px;
+      border-radius: 8px;
+    }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .banner {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(52, 211, 153, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      font-size: 13.5px;
+      color: #d1fae5;
+      display: none;
+    }
+    .banner.error {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.42);
+      color: #fecaca;
+    }
+
+    .account-list {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .account-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--hairline);
+    }
+    .account-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .account-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .account-email {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cal-group {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .cal-group-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      padding-left: 2px;
+      margin-bottom: 2px;
+    }
     .cal-item {
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 14px;
+      padding: 10px 13px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--hairline);
+      cursor: pointer;
+      font-size: 13.5px;
+      transition: background 0.14s ease;
+    }
+    .cal-item:hover { background: rgba(255, 255, 255, 0.09); }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .tip-box {
+      margin-top: 14px;
+      padding: 10px 13px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      cursor: pointer;
-    }
-    .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
-    .banner {
-      padding: 12px 16px;
-      border-radius: 12px;
-      background: rgba(59, 130, 246, 0.16);
-      border: 1px solid rgba(96, 165, 250, 0.4);
-      font-size: 14px;
-    }
-    .banner.error {
-      background: rgba(248, 113, 113, 0.14);
-      border-color: rgba(248, 113, 113, 0.45);
-      color: #fecaca;
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 14px;
-      margin-top: 12px;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .field-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: var(--text);
-      font-weight: 600;
-    }
-    .field select,
-    .field input[type="file"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 13px;
-    }
-    .field input[type="range"] {
-      width: 100%;
-      accent-color: #60a5fa;
-    }
-    .preset-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-top: 4px;
-    }
-    .preset-swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.28);
-      cursor: pointer;
-      padding: 0;
-    }
-    .preset-swatch.active {
-      border-color: #ffffff;
-      box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.7);
-    }
-    .preview-note {
-      margin-top: 10px;
+      border: 1px solid var(--hairline);
       font-size: 12.5px;
-      color: var(--muted);
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .footer-note {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
     }
   </style>
 </head>
 <body>
   <main class="container">
     <section class="card">
-      <div class="row">
+      <div class="header-row">
         <div>
           <h1>Desktop Calendar Glass</h1>
-          <p>로컬 전용 Google Calendar 연동 및 배경화면 진단 페이지 (<code>127.0.0.1</code>)</p>
+          <p class="sub">Google 계정 연결 및 통합 캘린더 관리 (<code>127.0.0.1</code> 로컬 전용)</p>
         </div>
-        <a class="btn" href="/" target="_blank" rel="noopener">배경화면 미리보기 ↗</a>
-      </div>
-      <div id="flash-banner" class="banner" style="display:none; margin-top:14px;"></div>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <h2>1. Google OAuth 연결</h2>
         <span id="auth-badge" class="badge">확인 중...</span>
       </div>
-      <p id="secret-status">OAuth 클라이언트 파일(<code>data/client_secret.json</code>) 상태 확인 중...</p>
-      <p id="sync-detail"></p>
+      <div id="flash-banner" class="banner"></div>
+    </section>
+
+    <section class="card">
+      <div class="header-row">
+        <h2>1. 연결된 Google 계정</h2>
+        <span id="sync-detail" class="muted"></span>
+      </div>
+      <p id="secret-status" class="sub">OAuth 클라이언트 파일 확인 중...</p>
+
+      <div id="accounts-container" class="account-list"></div>
+
       <div class="actions">
-        <a id="btn-login" class="btn btn-primary" href="/auth/login">Google 계정 연결</a>
+        <a id="btn-add-account" class="btn btn-primary" href="/auth/login">+ Google 계정 추가</a>
         <button id="btn-sync-now" class="btn" type="button">지금 동기화</button>
-        <button id="btn-logout" class="btn btn-danger" type="button">연결 해제</button>
+        <button id="btn-logout-all" class="btn btn-danger" type="button" style="display:none;">전체 연결 해제</button>
+      </div>
+
+      <div class="tip-box">
+        여러 Google 계정(개인·학교·회사 등)을 추가해 일정을 한 달력에 통합 표시할 수 있습니다.<br />
+        다른 계정 로그인 시 <strong>액세스 차단됨(테스트 중)</strong>이 뜨면 Google Cloud Console →
+        <code>OAuth 동의 화면 → 테스트 사용자</code>에 해당 Gmail을 추가해 주세요.
       </div>
     </section>
 
     <section class="card">
-      <div class="row">
-        <h2>2. 배경화면에 표시할 캘린더</h2>
-        <button id="btn-save-cals" class="btn btn-primary" type="button">선택 저장</button>
+      <div class="header-row">
+        <h2>2. 표시할 캘린더 선택</h2>
+        <button id="btn-save-cals" class="btn btn-primary btn-sm" type="button">선택 저장</button>
       </div>
-      <p>여러 Google 캘린더를 동시에 선택해 통합 표시할 수 있습니다.</p>
-      <div id="calendars-container" class="cal-list">
-        <p>연결 후 캘린더 목록이 표시됩니다.</p>
+      <p class="sub">체크한 캘린더의 일정만 바탕화면 위젯에 통합 표시됩니다.</p>
+      <div id="calendars-container">
+        <p class="muted" style="margin-top:12px;">Google 계정을 연결하면 캘린더 목록이 표시됩니다.</p>
       </div>
     </section>
 
-    <section class="card">
-      <div class="row">
-        <h2>3. 배경화면 및 Liquid Glass 설정</h2>
-        <div class="actions" style="margin-top:0;">
-          <button id="btn-reset-appearance" class="btn" type="button">기본값 복원</button>
-          <button id="btn-save-appearance" class="btn btn-primary" type="button">설정 저장</button>
-        </div>
-      </div>
-      <p>
-        설정은 로컬 <code>data/appearance.json</code>에 단일 저장되며, Wallpaper Engine에서
-        <code>Wallpaper Engine 외관 덮어쓰기</code>가 꺼져 있을 때 자동으로 배경화면에 반영됩니다.
-      </p>
-
-      <div class="form-grid">
-        <label class="field">
-          <span class="field-head">배경 종류</span>
-          <select id="ap-mode">
-            <option value="default">기본 제공 배경</option>
-            <option value="image">사용자 지정 이미지</option>
-            <option value="solid">단색 배경</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span class="field-head">이미지 표시 방식</span>
-          <select id="ap-fit">
-            <option value="cover">Cover (화면에 꽉 채우기)</option>
-            <option value="contain">Contain (전체 비율 유지)</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span class="field-head">유리 텍스트 톤</span>
-          <select id="ap-glass-tone">
-            <option value="dark">어두운 유리 (밝은 글씨 · 어두운/중간 사진)</option>
-            <option value="light">밝은 유리 (어두운 글씨 · 매우 밝은 사진)</option>
-          </select>
-        </label>
-
-        <div class="field">
-          <span class="field-head">단색 배경 및 프리셋 <code id="ap-color-label">#1c2430</code></span>
-          <div class="preset-row">
-            <input id="ap-color" type="color" value="#1c2430" style="width:42px;height:28px;border:none;background:transparent;cursor:pointer;" />
-            <button class="preset-swatch" type="button" data-color="#1a202c" style="background:#1a202c;" title="슬레이트 차콜"></button>
-            <button class="preset-swatch" type="button" data-color="#0f172a" style="background:#0f172a;" title="미드나잇"></button>
-            <button class="preset-swatch" type="button" data-color="#27272a" style="background:#27272a;" title="뉴트럴 그라파이트"></button>
-            <button class="preset-swatch" type="button" data-color="#1e2923" style="background:#1e2923;" title="포레스트 다크"></button>
-            <button class="preset-swatch" type="button" data-color="#2c2520" style="background:#2c2520;" title="웜 에스프레소"></button>
-            <button class="preset-swatch" type="button" data-color="#d8dee9" style="background:#d8dee9;" title="소프트 라이트"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <div class="field" style="grid-column: 1 / -1;">
-          <span class="field-head">로컬 배경 이미지 업로드 (JPG / PNG / WebP · 최대 20MB) <span id="ap-img-status">없음</span></span>
-          <div class="row" style="justify-content:flex-start;">
-            <input id="ap-image-file" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:420px;" />
-            <button id="btn-upload-image" class="btn" type="button">이미지 업로드 및 적용</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="form-grid">
-        <label class="field">
-          <span class="field-head"><span>배경 블러 (배경만 흐리게)</span><span id="val-bg-blur">0px</span></span>
-          <input id="ap-bg-blur" type="range" min="0" max="30" value="0" />
-        </label>
-
-        <label class="field">
-          <span class="field-head"><span>배경 어둡게 오버레이</span><span id="val-bg-darken">18%</span></span>
-          <input id="ap-bg-darken" type="range" min="0" max="70" value="18" />
-        </label>
-
-        <label class="field">
-          <span class="field-head"><span>배경 밝기</span><span id="val-bg-brightness">100%</span></span>
-          <input id="ap-bg-brightness" type="range" min="50" max="150" value="100" />
-        </label>
-
-        <label class="field">
-          <span class="field-head"><span>유리 패널 불투명도</span><span id="val-glass-opacity">32%</span></span>
-          <input id="ap-glass-opacity" type="range" min="0" max="80" value="32" />
-        </label>
-
-        <label class="field">
-          <span class="field-head"><span>유리 패널 블러 (배경화면 모드)</span><span id="val-glass-blur">24px</span></span>
-          <input id="ap-glass-blur" type="range" min="0" max="40" value="24" />
-        </label>
-
-        <label class="field">
-          <span class="field-head"><span>유리 광택 · 반사 강도</span><span id="val-glass-sheen">70%</span></span>
-          <input id="ap-glass-sheen" type="range" min="0" max="100" value="70" />
-        </label>
-      </div>
-      <p id="ap-save-feedback" class="preview-note"></p>
-    </section>
+    <p class="footer-note">
+      투명도 · 유리 광택 · 텍스트 톤 · 창 위치는 바탕화면 위젯 우측 하단 ⚙ 설정 버튼에서 실시간으로 조절할 수 있습니다.
+    </p>
   </main>
 
   <script>
     const params = new URLSearchParams(window.location.search);
     const flashEl = document.getElementById("flash-banner");
-    if (params.get("connected") === "1") {
+    function showFlash(message, isError = false) {
       flashEl.style.display = "block";
-      flashEl.textContent = "Google 계정이 성공적으로 연결되고 초기 일정이 동기화되었습니다.";
-    } else if (params.get("error")) {
-      flashEl.style.display = "block";
-      flashEl.classList.add("error");
-      flashEl.textContent = "연결 오류: " + params.get("error");
+      flashEl.classList.toggle("error", isError);
+      flashEl.textContent = message;
     }
 
-    async function refreshStatus() {
-      const [healthRes, calsRes] = await Promise.all([
+    if (params.get("connected") === "1") {
+      const acc = params.get("account");
+      showFlash(
+        acc
+          ? `Google 계정(${acc})이 연결되고 일정이 동기화되었습니다.`
+          : "Google 계정이 연결되고 일정이 동기화되었습니다."
+      );
+    } else if (params.get("error")) {
+      showFlash("연결 오류: " + params.get("error"), true);
+    }
+
+    async function disconnectAccount(accountId) {
+      const url = accountId
+        ? "/auth/logout?account=" + encodeURIComponent(accountId)
+        : "/auth/logout";
+      await fetch(url, { method: "POST" });
+      showFlash(accountId ? `계정(${accountId}) 연결이 해제되었습니다.` : "모든 계정 연결이 해제되었습니다.");
+      await refreshAll();
+    }
+
+    async function refreshAll() {
+      const [healthRes, accountsRes, calsRes] = await Promise.all([
         fetch("/api/health"),
+        fetch("/api/accounts"),
         fetch("/api/calendars"),
       ]);
       const health = await healthRes.json();
+      const accountsData = await accountsRes.json();
       const calsData = await calsRes.json();
+      const accounts = accountsData.accounts || [];
 
       const badge = document.getElementById("auth-badge");
       const secretEl = document.getElementById("secret-status");
       const detailEl = document.getElementById("sync-detail");
-      const btnLogin = document.getElementById("btn-login");
+      const btnAdd = document.getElementById("btn-add-account");
       const btnSync = document.getElementById("btn-sync-now");
-      const btnLogout = document.getElementById("btn-logout");
+      const btnLogoutAll = document.getElementById("btn-logout-all");
 
       if (health.client_secret_configured) {
-        secretEl.innerHTML = '<code>data/client_secret.json</code> 파일이 확인되었습니다.';
+        secretEl.textContent = "OAuth 설정 정상 · 여러 Google 계정을 자유롭게 추가할 수 있습니다.";
+        btnAdd.style.pointerEvents = "";
+        btnAdd.style.opacity = "";
       } else {
         secretEl.innerHTML =
           '<code>data/client_secret.json</code> 파일이 없습니다. <code>docs/GOOGLE_OAUTH_SETUP.md</code>를 참고해 배치해 주세요.';
+        btnAdd.style.pointerEvents = "none";
+        btnAdd.style.opacity = "0.45";
       }
 
-      if (health.authenticated) {
+      if (accounts.length > 0) {
         badge.className = health.sync_status === "reauth_required" ? "badge err" : "badge ok";
         badge.textContent =
-          health.sync_status === "reauth_required" ? "재인증 필요" : "Google 연결됨";
-        btnLogin.textContent = "다른 계정으로 재연결";
+          health.sync_status === "reauth_required"
+            ? "재인증 필요"
+            : `계정 ${accounts.length}개 연결됨`;
       } else {
         badge.className = "badge warn";
         badge.textContent = "미연결";
-        btnLogin.textContent = "Google 계정 연결";
       }
 
-      if (!health.client_secret_configured) {
-        btnLogin.setAttribute("aria-disabled", "true");
-        btnLogin.style.pointerEvents = "none";
-        btnLogin.style.opacity = "0.45";
+      btnSync.disabled = accounts.length === 0;
+      btnLogoutAll.style.display = accounts.length > 1 ? "inline-flex" : "none";
+      detailEl.textContent = health.last_success_at
+        ? "마지막 동기화: " + new Date(health.last_success_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+        : "";
+
+      // Render connected accounts
+      const accBox = document.getElementById("accounts-container");
+      accBox.innerHTML = "";
+      if (!accounts.length) {
+        accBox.innerHTML = '<p class="muted">아직 연결된 Google 계정이 없습니다.</p>';
       } else {
-        btnLogin.removeAttribute("aria-disabled");
-        btnLogin.style.pointerEvents = "";
-        btnLogin.style.opacity = "";
+        for (const acc of accounts) {
+          const row = document.createElement("div");
+          row.className = "account-item";
+
+          const info = document.createElement("div");
+          info.className = "account-info";
+
+          const avatar = document.createElement("span");
+          avatar.className = "account-avatar";
+          avatar.textContent = (acc.account_id || "G").charAt(0).toUpperCase();
+
+          const email = document.createElement("span");
+          email.className = "account-email";
+          email.textContent = acc.account_id;
+
+          info.appendChild(avatar);
+          info.appendChild(email);
+
+          const btnDel = document.createElement("button");
+          btnDel.type = "button";
+          btnDel.className = "btn btn-danger btn-sm";
+          btnDel.textContent = "연결 해제";
+          btnDel.addEventListener("click", () => disconnectAccount(acc.account_id));
+
+          row.appendChild(info);
+          row.appendChild(btnDel);
+          accBox.appendChild(row);
+        }
       }
 
-      btnSync.disabled = !health.authenticated;
-      btnLogout.disabled = !health.authenticated;
-
-      detailEl.textContent =
-        "동기화 상태: " +
-        health.sync_status +
-        (health.last_success_at ? " · 마지막 성공: " + health.last_success_at : "");
-
-      const container = document.getElementById("calendars-container");
+      // Render calendars grouped by account_email
+      const calBox = document.getElementById("calendars-container");
       const cals = calsData.calendars || [];
+      calBox.innerHTML = "";
       if (!cals.length) {
-        container.innerHTML = "<p>동기화된 캘린더가 없습니다.</p>";
+        calBox.innerHTML = '<p class="muted" style="margin-top:12px;">동기화된 캘린더가 없습니다.</p>';
         return;
       }
 
-      container.innerHTML = "";
+      const grouped = new Map();
       for (const cal of cals) {
-        const label = document.createElement("label");
-        label.className = "cal-item";
+        const key = cal.account_email || "연결된 계정";
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(cal);
+      }
 
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.value = cal.id;
-        cb.checked = Boolean(cal.selected);
+      for (const [accountLabel, list] of grouped.entries()) {
+        const groupEl = document.createElement("div");
+        groupEl.className = "cal-group";
 
-        const dot = document.createElement("span");
-        dot.className = "dot";
-        dot.style.backgroundColor = cal.color;
+        const titleEl = document.createElement("div");
+        titleEl.className = "cal-group-title";
+        titleEl.textContent = accountLabel;
+        groupEl.appendChild(titleEl);
 
-        const text = document.createElement("span");
-        text.textContent = cal.summary + (cal.is_primary ? " (기본)" : "");
+        for (const cal of list) {
+          const label = document.createElement("label");
+          label.className = "cal-item";
 
-        label.appendChild(cb);
-        label.appendChild(dot);
-        label.appendChild(text);
-        container.appendChild(label);
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.value = cal.id;
+          cb.checked = Boolean(cal.selected);
+
+          const dot = document.createElement("span");
+          dot.className = "dot";
+          dot.style.backgroundColor = cal.color;
+
+          const text = document.createElement("span");
+          text.textContent = cal.summary + (cal.is_primary ? " (기본)" : "");
+
+          label.appendChild(cb);
+          label.appendChild(dot);
+          label.appendChild(text);
+          groupEl.appendChild(label);
+        }
+        calBox.appendChild(groupEl);
       }
     }
 
@@ -430,15 +472,15 @@
       btn.textContent = "동기화 중...";
       try {
         await fetch("/api/sync", { method: "POST" });
+        showFlash("모든 연결된 계정의 일정을 동기화했습니다.");
       } finally {
         btn.textContent = "지금 동기화";
-        await refreshStatus();
+        await refreshAll();
       }
     });
 
-    document.getElementById("btn-logout").addEventListener("click", async () => {
-      await fetch("/auth/logout", { method: "POST" });
-      await refreshStatus();
+    document.getElementById("btn-logout-all").addEventListener("click", async () => {
+      await disconnectAccount(null);
     });
 
     document.getElementById("btn-save-cals").addEventListener("click", async () => {
@@ -451,125 +493,11 @@
         body: JSON.stringify({ selected_ids: checked }),
       });
       await fetch("/api/sync", { method: "POST" });
-      await refreshStatus();
-      flashEl.style.display = "block";
-      flashEl.classList.remove("error");
-      flashEl.textContent = "선택한 캘린더 설정이 저장되고 다시 동기화되었습니다.";
+      await refreshAll();
+      showFlash("선택한 캘린더 설정이 저장되고 위젯 일정이 갱신되었습니다.");
     });
 
-    refreshStatus();
-
-    function syncRangeLabels() {
-      document.getElementById("val-bg-blur").textContent = document.getElementById("ap-bg-blur").value + "px";
-      document.getElementById("val-bg-darken").textContent = document.getElementById("ap-bg-darken").value + "%";
-      document.getElementById("val-bg-brightness").textContent = document.getElementById("ap-bg-brightness").value + "%";
-      document.getElementById("val-glass-opacity").textContent = document.getElementById("ap-glass-opacity").value + "%";
-      document.getElementById("val-glass-blur").textContent = document.getElementById("ap-glass-blur").value + "px";
-      document.getElementById("val-glass-sheen").textContent = document.getElementById("ap-glass-sheen").value + "%";
-      document.getElementById("ap-color-label").textContent = document.getElementById("ap-color").value;
-    }
-
-    function applyAppearanceForm(data) {
-      document.getElementById("ap-mode").value = data.background_mode || "default";
-      document.getElementById("ap-fit").value = data.image_fit || "cover";
-      document.getElementById("ap-glass-tone").value = data.glass_tone || "dark";
-      document.getElementById("ap-color").value = data.background_color || "#1c2430";
-      document.getElementById("ap-bg-blur").value = data.bg_blur ?? 0;
-      document.getElementById("ap-bg-darken").value = data.bg_darken ?? 18;
-      document.getElementById("ap-bg-brightness").value = data.bg_brightness ?? 100;
-      document.getElementById("ap-glass-opacity").value = data.glass_opacity ?? 32;
-      document.getElementById("ap-glass-blur").value = data.glass_blur ?? 24;
-      document.getElementById("ap-glass-sheen").value = data.glass_sheen ?? 70;
-      document.getElementById("ap-img-status").textContent = data.has_custom_image ? "업로드됨" : "없음";
-      document.querySelectorAll(".preset-swatch").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.color.toLowerCase() === (data.background_color || "").toLowerCase());
-      });
-      syncRangeLabels();
-    }
-
-    async function loadAppearance() {
-      const res = await fetch("/api/appearance");
-      if (res.ok) {
-        applyAppearanceForm(await res.json());
-      }
-    }
-
-    ["ap-bg-blur", "ap-bg-darken", "ap-bg-brightness", "ap-glass-opacity", "ap-glass-blur", "ap-glass-sheen", "ap-color"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", syncRangeLabels);
-    });
-
-    document.querySelectorAll(".preset-swatch").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.getElementById("ap-color").value = btn.dataset.color;
-        document.getElementById("ap-mode").value = "solid";
-        document.querySelectorAll(".preset-swatch").forEach((s) => s.classList.remove("active"));
-        btn.classList.add("active");
-        syncRangeLabels();
-      });
-    });
-
-    document.getElementById("btn-save-appearance").addEventListener("click", async () => {
-      const payload = {
-        background_mode: document.getElementById("ap-mode").value,
-        background_color: document.getElementById("ap-color").value,
-        image_fit: document.getElementById("ap-fit").value,
-        bg_blur: Number(document.getElementById("ap-bg-blur").value),
-        bg_darken: Number(document.getElementById("ap-bg-darken").value),
-        bg_brightness: Number(document.getElementById("ap-bg-brightness").value),
-        glass_opacity: Number(document.getElementById("ap-glass-opacity").value),
-        glass_blur: Number(document.getElementById("ap-glass-blur").value),
-        glass_sheen: Number(document.getElementById("ap-glass-sheen").value),
-        glass_tone: document.getElementById("ap-glass-tone").value,
-        widget_backdrop: "clear",
-      };
-      const res = await fetch("/api/appearance", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const fb = document.getElementById("ap-save-feedback");
-      if (res.ok) {
-        applyAppearanceForm(await res.json());
-        fb.textContent = "배경화면 및 유리 설정이 저장되었습니다. 미리보기 또는 Wallpaper Engine에 곧 반영됩니다.";
-      } else {
-        const err = await res.json().catch(() => ({}));
-        fb.textContent = "저장 실패: " + (err.detail || res.status);
-      }
-    });
-
-    document.getElementById("btn-reset-appearance").addEventListener("click", async () => {
-      const res = await fetch("/api/appearance/reset", { method: "POST" });
-      const fb = document.getElementById("ap-save-feedback");
-      if (res.ok) {
-        applyAppearanceForm(await res.json());
-        fb.textContent = "배경 및 유리 설정이 기본값으로 복원되었습니다.";
-      }
-    });
-
-    document.getElementById("btn-upload-image").addEventListener("click", async () => {
-      const input = document.getElementById("ap-image-file");
-      const fb = document.getElementById("ap-save-feedback");
-      if (!input.files || !input.files[0]) {
-        fb.textContent = "업로드할 JPG, PNG 또는 WebP 파일을 먼저 선택해 주세요.";
-        return;
-      }
-      const formData = new FormData();
-      formData.append("file", input.files[0]);
-      fb.textContent = "이미지 업로드 중...";
-      const res = await fetch("/api/appearance/background-image", {
-        method: "POST",
-        body: formData,
-      });
-      if (res.ok) {
-        applyAppearanceForm(await res.json());
-        fb.textContent = "사용자 배경 이미지가 저장되고 적용되었습니다.";
-      } else {
-        const err = await res.json().catch(() => ({}));
-        fb.textContent = "업로드 실패: " + (err.detail || res.status);
-      }
-    });
-
-    loadAppearance();
+    refreshAll();
   </script>
 </body>
 </html>

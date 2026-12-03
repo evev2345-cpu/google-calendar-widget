@@ -108,31 +108,91 @@ class SyncService:
         time_max = datetime.combine(range_end + timedelta(days=1), time.max, tzinfo=local_tz).isoformat()
 
         try:
-            creds = self.auth_manager.get_valid_credentials()
-            client = self.client_factory(creds)
-            calendars = client.list_calendars()
-            self.db.upsert_calendars(calendars)
+            if hasattr(self.auth_manager, "list_accounts"):
+                account_entries = self.auth_manager.list_accounts()
+                account_clients: list[tuple[str, Any, list[dict[str, Any]]]] = []
+                all_calendars: list[dict[str, Any]] = []
 
-            selected_calendars = self.db.list_calendars(selected_only=True)
-            event_colors = client.get_event_colors()
+                for entry in account_entries:
+                    account_id = entry["account_id"]
+                    creds = self.auth_manager.get_valid_credentials(account_id)
+                    client = self.client_factory(creds)
+                    raw_cals = client.list_calendars()
 
-            normalized_all: list[dict[str, Any]] = []
-            synced_cal_ids: list[str] = []
-            for cal in selected_calendars:
-                cid = cal["id"]
-                synced_cal_ids.append(cid)
-                raw_events = client.list_events(cid, time_min, time_max)
-                normalized_all.extend(
-                    normalize_google_events(
-                        raw_events,
-                        calendar_id=cid,
-                        calendar_color=cal["background_color"],
-                        event_colors=event_colors,
-                        tz_name=self.settings.timezone,
-                        range_start=range_start,
-                        range_end=range_end,
+                    # Automatically upgrade legacy "default" label to primary email
+                    if account_id == "default":
+                        primary = next((c for c in raw_cals if c.get("is_primary")), None)
+                        if primary and primary.get("id"):
+                            resolved_email = str(primary["id"])
+                            if hasattr(self.auth_manager, "migrate_default_account"):
+                                self.auth_manager.migrate_default_account(resolved_email)
+                            account_id = resolved_email
+
+                    scoped_cals: list[dict[str, Any]] = []
+                    for c in raw_cals:
+                        raw_cid = str(c["id"])
+                        scoped = dict(c)
+                        scoped["id"] = f"{account_id}::{raw_cid}"
+                        scoped["google_calendar_id"] = raw_cid
+                        scoped["account_email"] = account_id
+                        scoped_cals.append(scoped)
+
+                    all_calendars.extend(scoped_cals)
+                    account_clients.append((account_id, client, scoped_cals))
+
+                self.db.upsert_calendars(all_calendars)
+                selected_ids = {
+                    c["id"] for c in self.db.list_calendars(selected_only=True)
+                }
+
+                normalized_all: list[dict[str, Any]] = []
+                synced_cal_ids: list[str] = []
+                for _account_id, client, scoped_cals in account_clients:
+                    event_colors = client.get_event_colors()
+                    for cal in scoped_cals:
+                        if cal["id"] not in selected_ids:
+                            continue
+                        synced_cal_ids.append(cal["id"])
+                        raw_events = client.list_events(
+                            cal["google_calendar_id"], time_min, time_max
+                        )
+                        normalized_all.extend(
+                            normalize_google_events(
+                                raw_events,
+                                calendar_id=cal["id"],
+                                calendar_color=cal["background_color"],
+                                event_colors=event_colors,
+                                tz_name=self.settings.timezone,
+                                range_start=range_start,
+                                range_end=range_end,
+                            )
+                        )
+            else:
+                creds = self.auth_manager.get_valid_credentials()
+                client = self.client_factory(creds)
+                calendars = client.list_calendars()
+                self.db.upsert_calendars(calendars)
+
+                selected_calendars = self.db.list_calendars(selected_only=True)
+                event_colors = client.get_event_colors()
+
+                normalized_all = []
+                synced_cal_ids = []
+                for cal in selected_calendars:
+                    cid = cal["id"]
+                    synced_cal_ids.append(cid)
+                    raw_events = client.list_events(cid, time_min, time_max)
+                    normalized_all.extend(
+                        normalize_google_events(
+                            raw_events,
+                            calendar_id=cid,
+                            calendar_color=cal["background_color"],
+                            event_colors=event_colors,
+                            tz_name=self.settings.timezone,
+                            range_start=range_start,
+                            range_end=range_end,
+                        )
                     )
-                )
 
             self.db.replace_events_in_range(
                 range_start,

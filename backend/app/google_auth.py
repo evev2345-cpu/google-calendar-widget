@@ -1,4 +1,4 @@
-"""Google OAuth 2.0 (Authorization Code + PKCE) manager for local 127.0.0.1 backend."""
+"""Google OAuth 2.0 (Authorization Code + PKCE) multi-account manager for 127.0.0.1 backend."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 
 from app.config import Settings
+from app.google_calendar import GoogleCalendarClient
 from app.token_store import TokenStore
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
@@ -75,7 +76,7 @@ def _credentials_from_dict(data: dict[str, Any]) -> Credentials:
 
 
 class GoogleAuthManager:
-    """Handles OAuth login URL creation, token exchange, refresh, and logout."""
+    """Handles multi-account OAuth login URL creation, token exchange, refresh, and logout."""
 
     def __init__(self, settings: Settings, token_store: TokenStore) -> None:
         self.settings = settings
@@ -92,11 +93,18 @@ class GoogleAuthManager:
         except Exception:
             return False
 
+    def list_accounts(self) -> list[dict[str, Any]]:
+        accounts = self.token_store.load_accounts()
+        return [
+            {
+                "account_id": aid,
+                "has_refresh_token": bool(tok.get("refresh_token")),
+            }
+            for aid, tok in accounts.items()
+        ]
+
     def is_authenticated(self) -> bool:
-        data = self.token_store.load_token()
-        if not data:
-            return False
-        return bool(data.get("refresh_token") or data.get("token"))
+        return len(self.token_store.load_accounts()) > 0
 
     def _prune_expired_states(self) -> None:
         now = datetime.now(timezone.utc)
@@ -124,7 +132,7 @@ class GoogleAuthManager:
         auth_url, returned_state = flow.authorization_url(
             access_type="offline",
             include_granted_scopes="true",
-            prompt="consent",
+            prompt="select_account consent",
         )
         code_verifier = flow.code_verifier or ""
         self._pending_states[returned_state] = _PendingAuthState(
@@ -133,7 +141,7 @@ class GoogleAuthManager:
         )
         return auth_url, returned_state
 
-    def exchange_code(self, state: str, code: str) -> Credentials:
+    def exchange_code(self, state: str, code: str) -> tuple[str, Credentials]:
         self._prune_expired_states()
         pending = self._pending_states.pop(state, None)
         if pending is None:
@@ -142,30 +150,45 @@ class GoogleAuthManager:
         flow = self._build_flow(state=state, code_verifier=pending.code_verifier or None)
         flow.fetch_token(code=code)
         creds = flow.credentials
-        self.token_store.save_token(_credentials_to_dict(creds))
-        return creds
 
-    def get_valid_credentials(self) -> Credentials:
-        data = self.token_store.load_token()
-        if not data:
+        email = GoogleCalendarClient(creds).get_primary_email()
+        account_id = email or f"account-{secrets.token_hex(3)}"
+        self.token_store.save_account(account_id, _credentials_to_dict(creds))
+        return account_id, creds
+
+    def migrate_default_account(self, new_account_id: str) -> None:
+        if new_account_id and new_account_id != "default":
+            self.token_store.rename_account("default", new_account_id)
+
+    def get_valid_credentials(self, account_id: str | None = None) -> Credentials:
+        accounts = self.token_store.load_accounts()
+        if not accounts:
             raise ReauthRequiredError("Google 계정 인증 정보가 없습니다. 다시 로그인해 주세요.")
+
+        target_id = account_id if account_id is not None else next(iter(accounts.keys()))
+        data = accounts.get(target_id)
+        if not data:
+            raise ReauthRequiredError(f"계정({target_id})의 인증 정보가 없습니다.")
 
         creds = _credentials_from_dict(data)
         if creds.valid:
             return creds
 
         if not creds.refresh_token:
-            raise ReauthRequiredError("갱신 토큰(refresh_token)이 없습니다. 다시 로그인해 주세요.")
+            raise ReauthRequiredError(f"계정({target_id})의 갱신 토큰이 없습니다. 다시 로그인해 주세요.")
 
         try:
             creds.refresh(GoogleAuthRequest())
         except RefreshError as exc:
             raise ReauthRequiredError(
-                "Google 인증이 만료되었거나 취소되었습니다(7일 테스트 만료 포함). 다시 로그인해 주세요."
+                f"계정({target_id})의 Google 인증이 만료되었거나 취소되었습니다. 다시 로그인해 주세요."
             ) from exc
 
-        self.token_store.save_token(_credentials_to_dict(creds))
+        self.token_store.save_account(target_id, _credentials_to_dict(creds))
         return creds
 
-    def logout(self) -> None:
-        self.token_store.delete_token()
+    def logout(self, account_id: str | None = None) -> None:
+        if account_id:
+            self.token_store.delete_account(account_id)
+        else:
+            self.token_store.delete_token()

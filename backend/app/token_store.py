@@ -121,3 +121,45 @@ class TokenStore:
     def delete_token(self) -> None:
         if self.token_path.exists():
             self.token_path.unlink()
+
+    # Multi-account storage helpers (stored inside the same DPAPI-encrypted file)
+    def load_accounts(self) -> dict[str, dict[str, Any]]:
+        data = self.load_token()
+        if not data:
+            return {}
+        if isinstance(data.get("accounts"), dict):
+            return {
+                str(k): v
+                for k, v in data["accounts"].items()
+                if isinstance(v, dict) and (v.get("refresh_token") or v.get("token"))
+            }
+        if data.get("refresh_token") or data.get("token"):
+            return {"default": data}
+        return {}
+
+    def save_account(self, account_id: str, token_data: dict[str, Any]) -> None:
+        accounts = self.load_accounts()
+        accounts[account_id] = token_data
+        self.save_token({"version": 2, "accounts": accounts})
+
+    def rename_account(self, old_id: str, new_id: str) -> None:
+        if old_id == new_id:
+            return
+        accounts = self.load_accounts()
+        if old_id not in accounts:
+            return
+        token_data = accounts.pop(old_id)
+        accounts[new_id] = token_data
+        self.save_token({"version": 2, "accounts": accounts})
+
+    def delete_account(self, account_id: str) -> None:
+        accounts = self.load_accounts()
+        if account_id in accounts:
+            del accounts[account_id]
+        if not accounts:
+            self.delete_token()
+        else:
+            self.save_token({"version": 2, "accounts": accounts})
+
+    def list_account_ids(self) -> list[str]:
+        return list(self.load_accounts().keys())
