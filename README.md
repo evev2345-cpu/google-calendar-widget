@@ -21,6 +21,14 @@
 
 ---
 
+## Screenshots
+
+| Full-Size Calendar | Compact Widget | Settings Panel |
+| :---: | :---: | :---: |
+| ![Full Size](docs/assets/preview-full.png) | ![Compact Widget](docs/assets/preview-compact.png) | ![Settings Panel](docs/assets/preview-settings.png) |
+
+---
+
 ## Features
 
 - **Transparent Windows Desktop Widget (Clear Glass)**

@@ -21,6 +21,14 @@
 
 ---
 
+## 미리보기
+
+| 풀사이즈 달력 | 작은 위젯 | 설정 패널 |
+| :---: | :---: | :---: |
+| ![풀사이즈](docs/assets/preview-full.png) | ![작은 위젯](docs/assets/preview-compact.png) | ![설정 패널](docs/assets/preview-settings.png) |
+
+---
+
 ## 주요 기능
 
 - **투명 데스크톱 위젯 (Windows 11 Clear Glass)**
