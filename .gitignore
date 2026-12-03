@@ -8,6 +8,7 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+*.spec
 
 # Local runtime data, logs, and secrets
 data/

@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if getattr(sys, "frozen", False):
+    PROJECT_ROOT = Path(sys.executable).resolve().parent
+    BUNDLE_ROOT = Path(getattr(sys, "_MEIPASS", PROJECT_ROOT)).resolve()
+else:
+    PROJECT_ROOT = Path(__file__).resolve().parents[2]
+    BUNDLE_ROOT = PROJECT_ROOT
 
 
 class Settings(BaseSettings):
@@ -29,8 +35,8 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default=PROJECT_ROOT / "data")
     log_dir: Path = Field(default=PROJECT_ROOT / "logs")
     client_secret_path: Path = Field(default=PROJECT_ROOT / "data" / "client_secret.json")
-    wallpaper_dir: Path = Field(default=PROJECT_ROOT / "wallpaper")
-    templates_dir: Path = Field(default=PROJECT_ROOT / "backend" / "templates")
+    wallpaper_dir: Path = Field(default=BUNDLE_ROOT / "wallpaper")
+    templates_dir: Path = Field(default=BUNDLE_ROOT / "backend" / "templates")
 
     @field_validator("host")
     @classmethod

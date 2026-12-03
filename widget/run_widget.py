@@ -18,7 +18,10 @@ import webbrowser
 # Must be set BEFORE importing webview to prevent white flash on WebView2 startup
 os.environ["WEBVIEW2_DEFAULT_BACKGROUND_COLOR"] = "0x00000000"
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+if getattr(sys, "frozen", False):
+    REPO_ROOT = Path(sys.executable).resolve().parent
+else:
+    REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -78,25 +81,47 @@ def _backend_healthy() -> bool:
         return False
 
 
+def _start_embedded_backend(logger: logging.Logger) -> None:
+    def _serve() -> None:
+        try:
+            import uvicorn
+            from backend.app.config import Settings
+            from backend.app.main import create_app
+
+            settings = Settings()
+            settings.ensure_runtime_dirs()
+            app = create_app(settings)
+            uvicorn.run(app, host=settings.host, port=settings.port, log_config=None)
+        except Exception as exc:
+            logger.exception("Embedded backend failed: %s", exc)
+
+    thread = threading.Thread(target=_serve, name="dcg-embedded-backend", daemon=True)
+    thread.start()
+
+
 def _ensure_backend_running(logger: logging.Logger) -> None:
     if _backend_healthy():
         return
 
-    vbs = REPO_ROOT / "scripts" / "run-backend-hidden.vbs"
-    runner = REPO_ROOT / "backend" / "run_server.py"
-    pythonw = REPO_ROOT / ".venv" / "Scripts" / "pythonw.exe"
-    python_exe = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
+    if getattr(sys, "frozen", False):
+        logger.info("Frozen mode: starting embedded FastAPI backend on %s:%s", BACKEND_HOST, BACKEND_PORT)
+        _start_embedded_backend(logger)
+    else:
+        vbs = REPO_ROOT / "scripts" / "run-backend-hidden.vbs"
+        runner = REPO_ROOT / "backend" / "run_server.py"
+        pythonw = REPO_ROOT / ".venv" / "Scripts" / "pythonw.exe"
+        python_exe = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
 
-    if vbs.is_file():
-        logger.info("Backend offline; starting via run-backend-hidden.vbs")
-        subprocess.Popen(["wscript.exe", str(vbs)], cwd=str(REPO_ROOT))
-    elif runner.is_file():
-        exe = pythonw if pythonw.is_file() else python_exe
-        logger.info("Backend offline; starting %s", runner)
-        creation = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.Popen([str(exe), str(runner)], cwd=str(REPO_ROOT), creationflags=creation)
+        if vbs.is_file():
+            logger.info("Backend offline; starting via run-backend-hidden.vbs")
+            subprocess.Popen(["wscript.exe", str(vbs)], cwd=str(REPO_ROOT))
+        elif runner.is_file():
+            exe = pythonw if pythonw.is_file() else python_exe
+            logger.info("Backend offline; starting %s", runner)
+            creation = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            subprocess.Popen([str(exe), str(runner)], cwd=str(REPO_ROOT), creationflags=creation)
 
-    for _ in range(25):
+    for _ in range(30):
         if _backend_healthy():
             return
         time.sleep(0.25)
