@@ -28,7 +28,7 @@
   "sync_error": "Sync error · showing cache",
   "sync_demo": "Demo schedule mode",
 
-  "drawer_title": "Widget · Liquid Glass Settings",
+  "drawer_title": "Widget · Glass Settings",
   "drawer_note_wallpaper": "Changes preview instantly and persist to local backend (data/appearance.json) when saved.",
   "drawer_note_widget": "Adjust language, text size, glass texture, and window position in real time.",
 
