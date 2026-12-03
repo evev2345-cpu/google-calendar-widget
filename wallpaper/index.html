@@ -109,11 +109,33 @@
           </svg>
         </button>
       </div>
-      <p class="drawer-note">
+      <p class="drawer-note wallpaper-only-field">
         변경 사항은 즉시 미리보기되며, 저장 시 로컬 백엔드(<code>data/appearance.json</code>)에 영구 보관됩니다.
       </p>
+      <p class="drawer-note widget-only-field">
+        위젯 투명/블러 스타일 및 유리 투명도를 조절합니다. 뒤쪽 바탕화면이 실시간으로 비칩니다.
+      </p>
 
-      <div class="drawer-group">
+      <div class="drawer-group widget-only-field">
+        <label class="drawer-field">
+          <span class="drawer-field-head">위젯 배경 효과</span>
+          <select id="ui-widget-backdrop" class="drawer-select">
+            <option value="acrylic">실시간 Acrylic 블러 (추천)</option>
+            <option value="blur">부드러운 유리 블러 (Blur)</option>
+            <option value="clear">완전 투명 유리 (Clear)</option>
+          </select>
+        </label>
+        <div class="drawer-field">
+          <span class="drawer-field-head">창 위치 · 크기 및 연결</span>
+          <div class="drawer-btn-row">
+            <button id="btn-ui-toggle-unlock" class="glass-btn" type="button">이동/크기 조절 켜기</button>
+            <button id="btn-ui-reset-pos" class="glass-btn" type="button">중앙 80% 복원</button>
+            <button id="btn-ui-open-setup" class="glass-btn" type="button">Google 연결 설정</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-group wallpaper-only-field">
         <label class="drawer-field">
           <span class="drawer-field-head">배경 종류</span>
           <select id="ui-bg-mode" class="drawer-select">
@@ -150,7 +172,7 @@
         </div>
       </div>
 
-      <div class="drawer-group">
+      <div class="drawer-group wallpaper-only-field">
         <label class="drawer-field">
           <span class="drawer-field-head"><span>배경 블러 (유리와 독립)</span><span id="ui-lbl-bg-blur">0px</span></span>
           <input id="ui-bg-blur" class="drawer-range" type="range" min="0" max="30" value="0" />
@@ -167,10 +189,10 @@
 
       <div class="drawer-group">
         <label class="drawer-field">
-          <span class="drawer-field-head"><span>유리 패널 불투명도</span><span id="ui-lbl-glass-opacity">18%</span></span>
-          <input id="ui-glass-opacity" class="drawer-range" type="range" min="4" max="60" value="18" />
+          <span class="drawer-field-head"><span>유리 패널 불투명도</span><span id="ui-lbl-glass-opacity">14%</span></span>
+          <input id="ui-glass-opacity" class="drawer-range" type="range" min="0" max="60" value="14" />
         </label>
-        <label class="drawer-field">
+        <label class="drawer-field wallpaper-only-field">
           <span class="drawer-field-head"><span>유리 패널 블러</span><span id="ui-lbl-glass-blur">24px</span></span>
           <input id="ui-glass-blur" class="drawer-range" type="range" min="0" max="40" value="24" />
         </label>

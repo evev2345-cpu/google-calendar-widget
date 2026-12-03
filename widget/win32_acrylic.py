@@ -33,6 +33,7 @@ DWMWA_USE_IMMERSIVE_DARK_MODE = 20
 DWMWA_WINDOW_CORNER_PREFERENCE = 33
 DWMWCP_ROUND = 2
 DWMWA_SYSTEMBACKDROP_TYPE = 38
+DWMSBT_NONE = 1
 DWMSBT_TRANSIENTWINDOW = 3  # Windows 11 Acrylic
 
 
@@ -129,12 +130,22 @@ def apply_toolwindow_style(hwnd: int) -> None:
     )
 
 
-def apply_windows11_acrylic(hwnd: int, *, dark_mode: bool = True) -> None:
-    """Enable full-client transparency and Windows 11 DWM Acrylic blur behind WebView2."""
+def apply_windows11_acrylic(
+    hwnd: int,
+    *,
+    backdrop_mode: str = "acrylic",
+    dark_mode: bool = True,
+) -> bool:
+    """Enable full-client transparency and always-on DWM Acrylic/Blur behind WebView2.
+
+    Uses DWMSBT_NONE + SetWindowCompositionAttribute so unfocused desktop widgets do NOT
+    fall back to Windows 11's solid gray inactive window backdrop.
+    """
     if sys.platform != "win32" or not hwnd:
-        return
+        return False
 
     dwmapi = _dwmapi()
+    user32 = _user32()
     h = wintypes.HWND(hwnd)
 
     # Extend DWM sheet glass across the entire client area
@@ -152,29 +163,44 @@ def apply_windows11_acrylic(hwnd: int, *, dark_mode: bool = True) -> None:
         h, DWMWA_USE_IMMERSIVE_DARK_MODE, ctypes.byref(dark_val), ctypes.sizeof(dark_val)
     )
 
-    # Windows 11 System Backdrop (Acrylic = 3)
-    backdrop = ctypes.c_int(DWMSBT_TRANSIENTWINDOW)
-    hr = dwmapi.DwmSetWindowAttribute(
-        h, DWMWA_SYSTEMBACKDROP_TYPE, ctypes.byref(backdrop), ctypes.sizeof(backdrop)
+    # Disable focus-dependent system backdrop so inactive desktop window never turns gray
+    none_backdrop = ctypes.c_int(DWMSBT_NONE)
+    dwmapi.DwmSetWindowAttribute(
+        h, DWMWA_SYSTEMBACKDROP_TYPE, ctypes.byref(none_backdrop), ctypes.sizeof(none_backdrop)
     )
 
-    # Fallback for older Windows 10/11 builds where DWMWA_SYSTEMBACKDROP_TYPE returns non-zero
-    if hr != 0:
-        try:
-            accent = _ACCENT_POLICY(
-                AccentState=4,  # ACCENT_ENABLE_ACRYLICBLURBEHIND
-                AccentFlags=2,
-                GradientColor=0x0110141C,  # ABGR near-transparent tint
-                AnimationId=0,
-            )
-            data = _WINDOWCOMPOSITIONATTRIBDATA(
-                Attribute=19,  # WCA_ACCENT_POLICY
-                Data=ctypes.pointer(accent),
-                SizeOfData=ctypes.sizeof(accent),
-            )
-            _user32().SetWindowCompositionAttribute(h, ctypes.byref(data))
-        except Exception:
-            pass
+    mode = (backdrop_mode or "acrylic").lower()
+    if mode == "clear":
+        accent_state = 0  # ACCENT_DISABLED (pure crystal-clear glass over live desktop)
+        gradient_color = 0x00000000
+    elif mode == "blur":
+        accent_state = 3  # ACCENT_ENABLE_BLURBEHIND
+        gradient_color = 0x00000000
+    else:
+        accent_state = 4  # ACCENT_ENABLE_ACRYLICBLURBEHIND (always-on blur when unfocused)
+        gradient_color = 0x0810141C if dark_mode else 0x08F4F8FC
+
+    try:
+        user32.SetWindowCompositionAttribute.argtypes = [
+            wintypes.HWND,
+            ctypes.POINTER(_WINDOWCOMPOSITIONATTRIBDATA),
+        ]
+        user32.SetWindowCompositionAttribute.restype = wintypes.BOOL
+
+        accent = _ACCENT_POLICY(
+            AccentState=accent_state,
+            AccentFlags=2 if accent_state != 0 else 0,
+            GradientColor=gradient_color,
+            AnimationId=0,
+        )
+        data = _WINDOWCOMPOSITIONATTRIBDATA(
+            Attribute=19,  # WCA_ACCENT_POLICY
+            Data=ctypes.pointer(accent),
+            SizeOfData=ctypes.sizeof(accent),
+        )
+        return bool(user32.SetWindowCompositionAttribute(h, ctypes.byref(data)))
+    except Exception:
+        return False
 
 
 def send_to_desktop_bottom(hwnd: int) -> None:

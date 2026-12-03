@@ -844,3 +844,26 @@ html.is-widget-mode.is-widget-unlocked .widget-resize-grip {
   border-bottom: 3px solid rgba(255, 255, 255, 0.72);
   border-bottom-right-radius: 6px;
 }
+
+.widget-only-field {
+  display: none !important;
+}
+
+html.is-widget-mode .wallpaper-only-field {
+  display: none !important;
+}
+
+html.is-widget-mode .widget-only-field {
+  display: flex !important;
+}
+
+.drawer-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drawer-btn-row .glass-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}

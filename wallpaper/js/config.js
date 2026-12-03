@@ -19,9 +19,10 @@
       bg_blur: 0,
       bg_darken: 18,
       bg_brightness: 100,
-      glass_opacity: 18,
+      glass_opacity: 14,
       glass_blur: 24,
       glass_tone: "dark",
+      widget_backdrop: "acrylic",
       has_custom_image: false,
       image_version: null
     }

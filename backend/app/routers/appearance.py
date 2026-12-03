@@ -36,9 +36,10 @@ class AppearanceUpdateRequest(BaseModel):
     bg_blur: int = Field(default=0, ge=0, le=30)
     bg_darken: int = Field(default=18, ge=0, le=70)
     bg_brightness: int = Field(default=100, ge=50, le=150)
-    glass_opacity: int = Field(default=18, ge=4, le=60)
+    glass_opacity: int = Field(default=14, ge=0, le=60)
     glass_blur: int = Field(default=24, ge=0, le=40)
     glass_tone: Literal["dark", "light"] = "dark"
+    widget_backdrop: Literal["acrylic", "blur", "clear"] = "acrylic"
 
     @field_validator("background_color")
     @classmethod
@@ -156,6 +157,7 @@ async def update_appearance(
         glass_opacity=body.glass_opacity,
         glass_blur=body.glass_blur,
         glass_tone=body.glass_tone,
+        widget_backdrop=body.widget_backdrop,
         has_custom_image=has_image,
         image_version=current.image_version if has_image else None,
         updated_at=_utc_now_iso(),
@@ -249,6 +251,7 @@ async def upload_background_image(
         glass_opacity=current.glass_opacity,
         glass_blur=current.glass_blur,
         glass_tone=current.glass_tone,
+        widget_backdrop=current.widget_backdrop,
         has_custom_image=True,
         image_version=version_tag,
         updated_at=_utc_now_iso(),

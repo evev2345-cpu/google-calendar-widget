@@ -312,13 +312,22 @@
         </label>
 
         <label class="field">
-          <span class="field-head"><span>유리 패널 불투명도</span><span id="val-glass-opacity">18%</span></span>
-          <input id="ap-glass-opacity" type="range" min="4" max="60" value="18" />
+          <span class="field-head"><span>유리 패널 불투명도</span><span id="val-glass-opacity">14%</span></span>
+          <input id="ap-glass-opacity" type="range" min="0" max="60" value="14" />
         </label>
 
         <label class="field">
-          <span class="field-head"><span>유리 패널 블러</span><span id="val-glass-blur">24px</span></span>
+          <span class="field-head"><span>유리 패널 블러 (배경화면 모드)</span><span id="val-glass-blur">24px</span></span>
           <input id="ap-glass-blur" type="range" min="0" max="40" value="24" />
+        </label>
+
+        <label class="field">
+          <span class="field-head">위젯 배경 효과 (데스크톱 위젯 모드)</span>
+          <select id="ap-widget-backdrop">
+            <option value="acrylic">실시간 Acrylic 블러 (추천)</option>
+            <option value="blur">부드러운 유리 블러 (Blur)</option>
+            <option value="clear">완전 투명 유리 (Clear)</option>
+          </select>
         </label>
       </div>
       <p id="ap-save-feedback" class="preview-note"></p>
@@ -471,8 +480,9 @@
       document.getElementById("ap-bg-blur").value = data.bg_blur ?? 0;
       document.getElementById("ap-bg-darken").value = data.bg_darken ?? 18;
       document.getElementById("ap-bg-brightness").value = data.bg_brightness ?? 100;
-      document.getElementById("ap-glass-opacity").value = data.glass_opacity ?? 18;
+      document.getElementById("ap-glass-opacity").value = data.glass_opacity ?? 14;
       document.getElementById("ap-glass-blur").value = data.glass_blur ?? 24;
+      document.getElementById("ap-widget-backdrop").value = data.widget_backdrop || "acrylic";
       document.getElementById("ap-img-status").textContent = data.has_custom_image ? "업로드됨" : "없음";
       document.querySelectorAll(".preset-swatch").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.color.toLowerCase() === (data.background_color || "").toLowerCase());
@@ -512,6 +522,7 @@
         glass_opacity: Number(document.getElementById("ap-glass-opacity").value),
         glass_blur: Number(document.getElementById("ap-glass-blur").value),
         glass_tone: document.getElementById("ap-glass-tone").value,
+        widget_backdrop: document.getElementById("ap-widget-backdrop").value,
       };
       const res = await fetch("/api/appearance", {
         method: "POST",

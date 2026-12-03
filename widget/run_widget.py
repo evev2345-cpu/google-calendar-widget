@@ -33,6 +33,7 @@ BACKEND_HOST = "127.0.0.1"
 BACKEND_PORT = int(os.environ.get("DCG_PORT", "18420"))
 DATA_DIR = REPO_ROOT / "data"
 LOG_DIR = REPO_ROOT / "logs"
+APPEARANCE_PATH = DATA_DIR / "appearance.json"
 GEOMETRY_PATH = DATA_DIR / "widget_window.json"
 MUTEX_NAME = "Global\\DesktopCalendarGlassWidgetMutex"
 
@@ -149,6 +150,20 @@ def _create_tray_image() -> Image.Image:
     return img
 
 
+def _load_initial_appearance() -> tuple[str, bool]:
+    if APPEARANCE_PATH.is_file():
+        try:
+            raw = json.loads(APPEARANCE_PATH.read_text(encoding="utf-8"))
+            backdrop = str(raw.get("widget_backdrop", "acrylic")).lower()
+            if backdrop not in ("acrylic", "blur", "clear"):
+                backdrop = "acrylic"
+            dark_mode = raw.get("glass_tone", "dark") != "light"
+            return backdrop, dark_mode
+        except Exception:
+            pass
+    return "acrylic", True
+
+
 class WidgetController:
     """Coordinates pywebview window lifecycle, Win32 Acrylic styling, and system tray."""
 
@@ -158,6 +173,7 @@ class WidgetController:
         self.tray: pystray.Icon | None = None
         self.hwnd: int = 0
         self.unlocked: bool = False
+        self.backdrop_mode, self.dark_mode = _load_initial_appearance()
         self._closing: bool = False
 
     def _resolve_hwnd(self) -> int:
@@ -206,17 +222,41 @@ class WidgetController:
                 self.logger.debug("WinForms BackColor tweak skipped: %s", exc)
 
         w32.apply_toolwindow_style(hwnd)
-        w32.apply_windows11_acrylic(hwnd, dark_mode=True)
+        acrylic_ok = w32.apply_windows11_acrylic(
+            hwnd,
+            backdrop_mode=self.backdrop_mode,
+            dark_mode=self.dark_mode,
+        )
         if not self.unlocked:
             w32.send_to_desktop_bottom(hwnd)
         rect = w32.get_window_rect(hwnd)
         vis = bool(ctypes.windll.user32.IsWindowVisible(ctypes.wintypes.HWND(hwnd)))
         self.logger.info(
-            "Applied Win32 Acrylic + ToolWindow styles to HWND=%s visible=%s rect=%s",
+            "Applied Win32 styles HWND=%s visible=%s acrylic_ok=%s mode=%s rect=%s",
             hwnd,
             vis,
+            acrylic_ok,
+            self.backdrop_mode,
             rect,
         )
+
+    def set_backdrop(self, mode: str, dark_mode: bool | None = None) -> bool:
+        cleaned = str(mode or "acrylic").lower()
+        if cleaned not in ("acrylic", "blur", "clear"):
+            cleaned = "acrylic"
+        self.backdrop_mode = cleaned
+        if dark_mode is not None:
+            self.dark_mode = bool(dark_mode)
+        hwnd = self._resolve_hwnd()
+        if hwnd:
+            self._run_on_ui_thread(
+                lambda: w32.apply_windows11_acrylic(
+                    hwnd,
+                    backdrop_mode=self.backdrop_mode,
+                    dark_mode=self.dark_mode,
+                )
+            )
+        return True
 
     def _hook_winforms_events(self) -> None:
         native = getattr(self.window, "native", None)
@@ -372,6 +412,25 @@ class WidgetJsApi:
 
     def start_resize(self) -> None:
         self._controller.start_resize()
+
+    def set_backdrop(self, mode: str, dark_mode: bool | None = None) -> bool:
+        return self._controller.set_backdrop(mode, dark_mode=dark_mode)
+
+    def toggle_unlock(self) -> bool:
+        self._controller.toggle_unlock()
+        return self._controller.unlocked
+
+    def reset_position(self) -> None:
+        self._controller.reset_position()
+
+    def open_setup(self) -> None:
+        self._controller.open_setup()
+
+    def get_widget_state(self) -> dict[str, object]:
+        return {
+            "unlocked": self._controller.unlocked,
+            "backdrop": self._controller.backdrop_mode,
+        }
 
 
 def main() -> int:

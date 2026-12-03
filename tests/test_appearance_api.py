@@ -88,9 +88,10 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
             "bg_blur": 12,
             "bg_darken": 35,
             "bg_brightness": 115,
-            "glass_opacity": 28,
+            "glass_opacity": 0,
             "glass_blur": 32,
             "glass_tone": "light",
+            "widget_backdrop": "clear",
         }
         res_save = client.post("/api/appearance", json=update_payload)
         assert res_save.status_code == 200
@@ -98,18 +99,22 @@ def test_appearance_save_reset_and_preserves_calendar_and_auth(tmp_path):
         assert saved["background_mode"] == "solid"
         assert saved["background_color"] == "#2c2520"
         assert saved["bg_blur"] == 12
+        assert saved["glass_opacity"] == 0
         assert saved["glass_blur"] == 32
         assert saved["glass_tone"] == "light"
+        assert saved["widget_backdrop"] == "clear"
 
         # Persisted across GET
         res_after = client.get("/api/appearance")
         assert res_after.json()["bg_darken"] == 35
+        assert res_after.json()["widget_backdrop"] == "clear"
 
         # Reset restores defaults while preserving auth and cached events
         res_reset = client.post("/api/appearance/reset")
         assert res_reset.status_code == 200
         assert res_reset.json()["background_mode"] == "default"
         assert res_reset.json()["bg_blur"] == 0
+        assert res_reset.json()["widget_backdrop"] == "acrylic"
 
     assert token_store.has_token() is True
     assert len(db.get_events_in_range(date(2026, 12, 1), date(2026, 12, 31))) == 1

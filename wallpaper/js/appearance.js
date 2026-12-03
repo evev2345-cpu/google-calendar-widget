@@ -35,6 +35,10 @@
     dom.glassOpacity = document.getElementById("ui-glass-opacity");
     dom.glassBlur = document.getElementById("ui-glass-blur");
     dom.glassTone = document.getElementById("ui-glass-tone");
+    dom.widgetBackdrop = document.getElementById("ui-widget-backdrop");
+    dom.btnToggleUnlock = document.getElementById("btn-ui-toggle-unlock");
+    dom.btnResetPos = document.getElementById("btn-ui-reset-pos");
+    dom.btnOpenSetup = document.getElementById("btn-ui-open-setup");
 
     dom.imageSection = document.getElementById("ui-image-section");
     dom.fitSection = document.getElementById("ui-fit-section");
@@ -92,9 +96,11 @@
     var bgBlur = Math.max(0, Math.min(30, Number(cfg.bg_blur) || 0));
     var bgDarken = Math.max(0, Math.min(70, Number(cfg.bg_darken) || 0));
     var bgBrightness = Math.max(50, Math.min(150, Number(cfg.bg_brightness) || 100));
-    var glassOpacity = Math.max(4, Math.min(60, Number(cfg.glass_opacity) || 18));
+    var rawOpacity = Number(cfg.glass_opacity);
+    var glassOpacity = Number.isFinite(rawOpacity) ? Math.max(0, Math.min(60, rawOpacity)) : 14;
     var glassBlur = Math.max(0, Math.min(40, Number(cfg.glass_blur) || 0));
     var glassTone = cfg.glass_tone === "light" ? "light" : "dark";
+    var widgetBackdrop = cfg.widget_backdrop || "acrylic";
     var solidColor = cfg.background_color || "#1c2430";
     var imageFit = cfg.image_fit === "contain" ? "contain" : "cover";
 
@@ -109,6 +115,15 @@
     root.style.setProperty("--bg-darken", (bgDarken / 100).toFixed(3));
     root.style.setProperty("--glass-opacity", (glassOpacity / 100).toFixed(3));
     root.style.setProperty("--glass-blur", glassBlur + "px");
+
+    if (
+      root.classList.contains("is-widget-mode") &&
+      global.pywebview &&
+      global.pywebview.api &&
+      global.pywebview.api.set_backdrop
+    ) {
+      global.pywebview.api.set_backdrop(widgetBackdrop, glassTone !== "light");
+    }
 
     if (!dom.bgVisual || !dom.bgImageEl) return;
 
@@ -150,9 +165,12 @@
     dom.bgBlur.value = String(cfg.bg_blur !== undefined ? cfg.bg_blur : 0);
     dom.bgDarken.value = String(cfg.bg_darken !== undefined ? cfg.bg_darken : 18);
     dom.bgBrightness.value = String(cfg.bg_brightness !== undefined ? cfg.bg_brightness : 100);
-    dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 18);
+    dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 14);
     dom.glassBlur.value = String(cfg.glass_blur !== undefined ? cfg.glass_blur : 24);
     dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
+    if (dom.widgetBackdrop) {
+      dom.widgetBackdrop.value = cfg.widget_backdrop || "acrylic";
+    }
     updateDrawerVisibilityAndLabels();
   }
 
@@ -191,6 +209,7 @@
       glass_opacity: Number(dom.glassOpacity.value),
       glass_blur: Number(dom.glassBlur.value),
       glass_tone: dom.glassTone.value,
+      widget_backdrop: dom.widgetBackdrop ? dom.widgetBackdrop.value : "acrylic",
       has_custom_image: Boolean(state.serverSettings.has_custom_image || state.localFilePreviewDataUrl),
       image_version: state.serverSettings.image_version || null
     };
@@ -251,13 +270,41 @@
 
     var inputs = [
       dom.mode, dom.fit, dom.color, dom.bgBlur,
-      dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassTone
+      dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassTone,
+      dom.widgetBackdrop
     ];
     for (var i = 0; i < inputs.length; i++) {
       if (inputs[i]) {
         inputs[i].addEventListener("input", onDraftChanged);
         inputs[i].addEventListener("change", onDraftChanged);
       }
+    }
+
+    if (dom.btnToggleUnlock) {
+      dom.btnToggleUnlock.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.toggle_unlock) {
+          global.pywebview.api.toggle_unlock().then(function (unlocked) {
+            dom.btnToggleUnlock.textContent = unlocked ? "위치 잠금 (바닥 고정)" : "이동/크기 조절 켜기";
+          });
+        }
+      });
+    }
+    if (dom.btnResetPos) {
+      dom.btnResetPos.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.reset_position) {
+          global.pywebview.api.reset_position();
+        }
+      });
+    }
+    if (dom.btnOpenSetup) {
+      dom.btnOpenSetup.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.open_setup) {
+          global.pywebview.api.open_setup();
+        }
+      });
     }
 
     var swatches = dom.drawer ? dom.drawer.querySelectorAll(".drawer-swatch") : [];
@@ -316,7 +363,8 @@
             bg_brightness: payload.bg_brightness,
             glass_opacity: payload.glass_opacity,
             glass_blur: payload.glass_blur,
-            glass_tone: payload.glass_tone
+            glass_tone: payload.glass_tone,
+            widget_backdrop: payload.widget_backdrop
           })
           .then(function (saved) {
             state.serverSettings = saved;
