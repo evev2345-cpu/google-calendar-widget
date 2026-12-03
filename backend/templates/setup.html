@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Desktop Calendar Glass — 연결 및 설정</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050a18;
+      --panel: rgba(14, 24, 52, 0.78);
+      --border: rgba(148, 184, 255, 0.2);
+      --text: #f1f5ff;
+      --muted: #94a9d8;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.24), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.22), transparent 45%),
+        linear-gradient(135deg, #040814, #091228 55%, #0d1938);
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+    .container {
+      width: min(820px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      background: linear-gradient(90deg, #fff, #93c5fd, #c4b5fd);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    h2 { margin: 0 0 14px; font-size: 18px; }
+    p { margin: 6px 0; color: var(--muted); line-height: 1.55; }
+    code {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: #bfdbfe;
+      font-family: "Cascadia Mono", Consolas, monospace;
+      font-size: 0.92em;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+    }
+    .badge.ok { border-color: rgba(52, 211, 153, 0.5); color: var(--green); }
+    .badge.warn { border-color: rgba(251, 191, 36, 0.5); color: var(--amber); }
+    .badge.err { border-color: rgba(248, 113, 113, 0.5); color: var(--red); }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      border-color: transparent;
+    }
+    .btn-danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .cal-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .cal-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .banner {
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(59, 130, 246, 0.16);
+      border: 1px solid rgba(96, 165, 250, 0.4);
+      font-size: 14px;
+    }
+    .banner.error {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <div class="row">
+        <div>
+          <h1>Desktop Calendar Glass</h1>
+          <p>로컬 전용 Google Calendar 연동 및 배경화면 진단 페이지 (<code>127.0.0.1</code>)</p>
+        </div>
+        <a class="btn" href="/" target="_blank" rel="noopener">배경화면 미리보기 ↗</a>
+      </div>
+      <div id="flash-banner" class="banner" style="display:none; margin-top:14px;"></div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <h2>1. Google OAuth 연결</h2>
+        <span id="auth-badge" class="badge">확인 중...</span>
+      </div>
+      <p id="secret-status">OAuth 클라이언트 파일(<code>data/client_secret.json</code>) 상태 확인 중...</p>
+      <p id="sync-detail"></p>
+      <div class="actions">
+        <a id="btn-login" class="btn btn-primary" href="/auth/login">Google 계정 연결</a>
+        <button id="btn-sync-now" class="btn" type="button">지금 동기화</button>
+        <button id="btn-logout" class="btn btn-danger" type="button">연결 해제</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <h2>2. 배경화면에 표시할 캘린더</h2>
+        <button id="btn-save-cals" class="btn btn-primary" type="button">선택 저장</button>
+      </div>
+      <p>여러 Google 캘린더를 동시에 선택해 통합 표시할 수 있습니다.</p>
+      <div id="calendars-container" class="cal-list">
+        <p>연결 후 캘린더 목록이 표시됩니다.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const flashEl = document.getElementById("flash-banner");
+    if (params.get("connected") === "1") {
+      flashEl.style.display = "block";
+      flashEl.textContent = "Google 계정이 성공적으로 연결되고 초기 일정이 동기화되었습니다.";
+    } else if (params.get("error")) {
+      flashEl.style.display = "block";
+      flashEl.classList.add("error");
+      flashEl.textContent = "연결 오류: " + params.get("error");
+    }
+
+    async function refreshStatus() {
+      const [healthRes, calsRes] = await Promise.all([
+        fetch("/api/health"),
+        fetch("/api/calendars"),
+      ]);
+      const health = await healthRes.json();
+      const calsData = await calsRes.json();
+
+      const badge = document.getElementById("auth-badge");
+      const secretEl = document.getElementById("secret-status");
+      const detailEl = document.getElementById("sync-detail");
+      const btnLogin = document.getElementById("btn-login");
+      const btnSync = document.getElementById("btn-sync-now");
+      const btnLogout = document.getElementById("btn-logout");
+
+      if (health.client_secret_configured) {
+        secretEl.innerHTML = '<code>data/client_secret.json</code> 파일이 확인되었습니다.';
+      } else {
+        secretEl.innerHTML =
+          '<code>data/client_secret.json</code> 파일이 없습니다. <code>docs/GOOGLE_OAUTH_SETUP.md</code>를 참고해 배치해 주세요.';
+      }
+
+      if (health.authenticated) {
+        badge.className = health.sync_status === "reauth_required" ? "badge err" : "badge ok";
+        badge.textContent =
+          health.sync_status === "reauth_required" ? "재인증 필요" : "Google 연결됨";
+        btnLogin.textContent = "다른 계정으로 재연결";
+      } else {
+        badge.className = "badge warn";
+        badge.textContent = "미연결";
+        btnLogin.textContent = "Google 계정 연결";
+      }
+
+      if (!health.client_secret_configured) {
+        btnLogin.setAttribute("aria-disabled", "true");
+        btnLogin.style.pointerEvents = "none";
+        btnLogin.style.opacity = "0.45";
+      } else {
+        btnLogin.removeAttribute("aria-disabled");
+        btnLogin.style.pointerEvents = "";
+        btnLogin.style.opacity = "";
+      }
+
+      btnSync.disabled = !health.authenticated;
+      btnLogout.disabled = !health.authenticated;
+
+      detailEl.textContent =
+        "동기화 상태: " +
+        health.sync_status +
+        (health.last_success_at ? " · 마지막 성공: " + health.last_success_at : "");
+
+      const container = document.getElementById("calendars-container");
+      const cals = calsData.calendars || [];
+      if (!cals.length) {
+        container.innerHTML = "<p>동기화된 캘린더가 없습니다.</p>";
+        return;
+      }
+
+      container.innerHTML = "";
+      for (const cal of cals) {
+        const label = document.createElement("label");
+        label.className = "cal-item";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.value = cal.id;
+        cb.checked = Boolean(cal.selected);
+
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        dot.style.backgroundColor = cal.color;
+
+        const text = document.createElement("span");
+        text.textContent = cal.summary + (cal.is_primary ? " (기본)" : "");
+
+        label.appendChild(cb);
+        label.appendChild(dot);
+        label.appendChild(text);
+        container.appendChild(label);
+      }
+    }
+
+    document.getElementById("btn-sync-now").addEventListener("click", async () => {
+      const btn = document.getElementById("btn-sync-now");
+      btn.disabled = true;
+      btn.textContent = "동기화 중...";
+      try {
+        await fetch("/api/sync", { method: "POST" });
+      } finally {
+        btn.textContent = "지금 동기화";
+        await refreshStatus();
+      }
+    });
+
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      await fetch("/auth/logout", { method: "POST" });
+      await refreshStatus();
+    });
+
+    document.getElementById("btn-save-cals").addEventListener("click", async () => {
+      const checked = Array.from(
+        document.querySelectorAll('#calendars-container input[type="checkbox"]:checked')
+      ).map((el) => el.value);
+      await fetch("/api/calendars/selection", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selected_ids: checked }),
+      });
+      await fetch("/api/sync", { method: "POST" });
+      await refreshStatus();
+      flashEl.style.display = "block";
+      flashEl.classList.remove("error");
+      flashEl.textContent = "선택한 캘린더 설정이 저장되고 다시 동기화되었습니다.";
+    });
+
+    refreshStatus();
+  </script>
+</body>
+</html>
