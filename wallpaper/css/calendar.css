@@ -454,6 +454,14 @@ body {
   border-color: color-mix(in srgb, var(--event-color, #3b82f6) 42%, var(--event-border));
 }
 
+.event-item.is-wrapped {
+  height: auto;
+  min-height: var(--event-row-h);
+  align-items: flex-start;
+  padding: clamp(3px, 0.34vh, 6px) clamp(6px, 0.48vw, 11px);
+  line-height: 1.28;
+}
+
 .event-time {
   font-family: var(--font-mono);
   font-size: 0.88em;
@@ -470,6 +478,12 @@ body {
   flex-shrink: 0;
 }
 
+.event-item.is-wrapped .event-time,
+.event-item.is-wrapped .event-allday-tag {
+  white-space: nowrap;
+  line-height: 1.28;
+}
+
 .event-title {
   flex: 1 1 auto;
   min-width: 0;
@@ -477,6 +491,17 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 500;
+}
+
+.event-item.is-wrapped .event-title {
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--event-max-lines, 3);
+  overflow: hidden;
+  line-height: 1.28;
 }
 
 .event-more-badge {

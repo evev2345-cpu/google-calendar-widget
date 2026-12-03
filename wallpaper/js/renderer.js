@@ -163,7 +163,7 @@
       gapPx = Math.max(3, Math.min(7, global.innerHeight * 0.0035));
     }
 
-    var probe = eventsContainer.querySelector(".event-item, .event-more-badge");
+    var probe = eventsContainer.querySelector(".event-item:not(.is-wrapped), .event-more-badge");
     if (probe && probe.offsetHeight > 10) {
       rowHeightPx = probe.offsetHeight;
     }
@@ -173,10 +173,20 @@
     return lastCapacity;
   }
 
-  function createEventRow(evt) {
+  function createEventRow(evt, options) {
+    var opts = options || {};
+    var wrapped = Boolean(opts.wrapped);
+    var maxLines = opts.maxLines || 3;
+
     var row = document.createElement("div");
-    row.className = "event-item" + (evt.is_all_day ? " is-all-day" : "");
+    row.className =
+      "event-item" +
+      (evt.is_all_day ? " is-all-day" : "") +
+      (wrapped ? " is-wrapped" : "");
     row.style.setProperty("--event-color", evt.color || "#3b82f6");
+    if (wrapped) {
+      row.style.setProperty("--event-max-lines", String(maxLines));
+    }
 
     if (evt.is_all_day) {
       var tag = document.createElement("span");
@@ -198,6 +208,13 @@
     return row;
   }
 
+  function renderEventsPass(eventsContainer, events, options) {
+    eventsContainer.innerHTML = "";
+    for (var i = 0; i < events.length; i++) {
+      eventsContainer.appendChild(createEventRow(events[i], options));
+    }
+  }
+
   function populateCellEvents(eventsContainer, events, cell, capacity) {
     eventsContainer.innerHTML = "";
     if (!events || events.length === 0) {
@@ -205,15 +222,33 @@
     }
 
     if (events.length <= capacity) {
-      for (var i = 0; i < events.length; i++) {
-        eventsContainer.appendChild(createEventRow(events[i]));
+      var preferredLines = events.length === 1 ? 5 : events.length === 2 ? 3 : 2;
+      var lineCandidates = [];
+      for (var l = preferredLines; l >= 2; l--) {
+        lineCandidates.push(l);
+      }
+
+      var fitted = false;
+      for (var c = 0; c < lineCandidates.length; c++) {
+        renderEventsPass(eventsContainer, events, {
+          wrapped: true,
+          maxLines: lineCandidates[c]
+        });
+        if (eventsContainer.clientHeight <= 0 || eventsContainer.scrollHeight <= eventsContainer.clientHeight + 1) {
+          fitted = true;
+          break;
+        }
+      }
+
+      if (!fitted) {
+        renderEventsPass(eventsContainer, events, { wrapped: false });
       }
       return;
     }
 
     var visibleCount = Math.max(0, capacity - 1);
     for (var j = 0; j < visibleCount; j++) {
-      eventsContainer.appendChild(createEventRow(events[j]));
+      eventsContainer.appendChild(createEventRow(events[j], { wrapped: false }));
     }
 
     var remaining = events.length - visibleCount;
