@@ -1,0 +1,436 @@
+(function (global) {
+  "use strict";
+
+  var DCG = (global.DCG = global.DCG || {});
+
+  var state = {
+    serverSettings: Object.assign({}, DCG.config.defaultAppearance),
+    weOverrideEnabled: false,
+    weOverrides: {},
+    draftSettings: null,
+    localFilePreviewDataUrl: null,
+    weImageUrl: null
+  };
+
+  var dom = {};
+
+  function cacheDom() {
+    dom.bgVisual = document.getElementById("bg-visual");
+    dom.bgImageEl = document.getElementById("bg-image-el");
+    dom.drawerBackdrop = document.getElementById("appearance-drawer-backdrop");
+    dom.drawer = document.getElementById("appearance-drawer");
+    dom.btnOpen = document.getElementById("btn-open-settings");
+    dom.btnClose = document.getElementById("btn-close-drawer");
+    dom.btnSave = document.getElementById("btn-ui-save");
+    dom.btnReset = document.getElementById("btn-ui-reset");
+    dom.status = document.getElementById("ui-drawer-status");
+
+    dom.mode = document.getElementById("ui-bg-mode");
+    dom.fileInput = document.getElementById("ui-bg-file");
+    dom.fit = document.getElementById("ui-image-fit");
+    dom.color = document.getElementById("ui-bg-color");
+    dom.bgBlur = document.getElementById("ui-bg-blur");
+    dom.bgDarken = document.getElementById("ui-bg-darken");
+    dom.bgBrightness = document.getElementById("ui-bg-brightness");
+    dom.glassOpacity = document.getElementById("ui-glass-opacity");
+    dom.glassBlur = document.getElementById("ui-glass-blur");
+    dom.glassTone = document.getElementById("ui-glass-tone");
+
+    dom.imageSection = document.getElementById("ui-image-section");
+    dom.fitSection = document.getElementById("ui-fit-section");
+    dom.solidSection = document.getElementById("ui-solid-section");
+
+    dom.lblColor = document.getElementById("ui-lbl-color");
+    dom.lblBgBlur = document.getElementById("ui-lbl-bg-blur");
+    dom.lblBgDarken = document.getElementById("ui-lbl-bg-darken");
+    dom.lblBgBrightness = document.getElementById("ui-lbl-bg-brightness");
+    dom.lblGlassOpacity = document.getElementById("ui-lbl-glass-opacity");
+    dom.lblGlassBlur = document.getElementById("ui-lbl-glass-blur");
+  }
+
+  function weColorToHex(rgbString) {
+    var parts = String(rgbString || "").trim().split(/\s+/);
+    if (parts.length !== 3) return null;
+    var hex = "#";
+    for (var i = 0; i < 3; i++) {
+      var val = parseFloat(parts[i]);
+      if (!Number.isFinite(val)) return null;
+      var byte = Math.max(0, Math.min(255, Math.round(val <= 1 ? val * 255 : val)));
+      var str = byte.toString(16);
+      hex += str.length === 1 ? "0" + str : str;
+    }
+    return hex;
+  }
+
+  function weFilePathToUrl(rawPath) {
+    var trimmed = String(rawPath || "").trim();
+    if (!trimmed) return null;
+    if (/^(https?:|file:|data:|blob:)/i.test(trimmed)) {
+      return trimmed;
+    }
+    var normalized = trimmed.replace(/\\/g, "/");
+    if (!normalized.startsWith("/")) {
+      normalized = "/" + normalized;
+    }
+    return "file://" + encodeURI(normalized);
+  }
+
+  function getEffectiveSettings() {
+    if (state.draftSettings) {
+      return state.draftSettings;
+    }
+    if (state.weOverrideEnabled) {
+      return Object.assign({}, state.serverSettings, state.weOverrides);
+    }
+    return state.serverSettings;
+  }
+
+  function applyEffectiveAppearance() {
+    var cfg = getEffectiveSettings();
+    var root = document.documentElement;
+
+    var bgBlur = Math.max(0, Math.min(30, Number(cfg.bg_blur) || 0));
+    var bgDarken = Math.max(0, Math.min(70, Number(cfg.bg_darken) || 0));
+    var bgBrightness = Math.max(50, Math.min(150, Number(cfg.bg_brightness) || 100));
+    var glassOpacity = Math.max(4, Math.min(60, Number(cfg.glass_opacity) || 18));
+    var glassBlur = Math.max(0, Math.min(40, Number(cfg.glass_blur) || 0));
+    var glassTone = cfg.glass_tone === "light" ? "light" : "dark";
+    var solidColor = cfg.background_color || "#1c2430";
+    var imageFit = cfg.image_fit === "contain" ? "contain" : "cover";
+
+    // Edge-bleed scale compensation prevents transparent edges when blurring Layer 1
+    var blurScale = (1 + bgBlur * 0.0045).toFixed(4);
+
+    root.setAttribute("data-glass-tone", glassTone);
+    root.style.setProperty("--bg-solid-color", solidColor);
+    root.style.setProperty("--bg-blur", bgBlur + "px");
+    root.style.setProperty("--bg-blur-scale", blurScale);
+    root.style.setProperty("--bg-brightness", bgBrightness + "%");
+    root.style.setProperty("--bg-darken", (bgDarken / 100).toFixed(3));
+    root.style.setProperty("--glass-opacity", (glassOpacity / 100).toFixed(3));
+    root.style.setProperty("--glass-blur", glassBlur + "px");
+
+    if (!dom.bgVisual || !dom.bgImageEl) return;
+
+    var mode = cfg.background_mode || "default";
+    var imageSrc = null;
+
+    if (mode === "image") {
+      if (state.weOverrideEnabled && state.weImageUrl) {
+        imageSrc = state.weImageUrl;
+      } else if (state.localFilePreviewDataUrl) {
+        imageSrc = state.localFilePreviewDataUrl;
+      } else if (cfg.has_custom_image) {
+        var ver = cfg.image_version ? "?v=" + encodeURIComponent(cfg.image_version) : "";
+        imageSrc = DCG.getApiBase() + "/api/appearance/background-image" + ver;
+      }
+      if (!imageSrc) {
+        mode = "default";
+      }
+    }
+
+    dom.bgVisual.classList.remove("is-default", "is-image", "is-solid", "fit-cover", "fit-contain");
+    if (mode === "image" && imageSrc) {
+      dom.bgVisual.classList.add("is-image", "fit-" + imageFit);
+      if (dom.bgImageEl.getAttribute("src") !== imageSrc) {
+        dom.bgImageEl.setAttribute("src", imageSrc);
+      }
+    } else if (mode === "solid") {
+      dom.bgVisual.classList.add("is-solid");
+    } else {
+      dom.bgVisual.classList.add("is-default");
+    }
+  }
+
+  function syncFormFromSettings(cfg) {
+    if (!dom.mode) return;
+    dom.mode.value = cfg.background_mode || "default";
+    dom.fit.value = cfg.image_fit || "cover";
+    dom.color.value = cfg.background_color || "#1c2430";
+    dom.bgBlur.value = String(cfg.bg_blur !== undefined ? cfg.bg_blur : 0);
+    dom.bgDarken.value = String(cfg.bg_darken !== undefined ? cfg.bg_darken : 18);
+    dom.bgBrightness.value = String(cfg.bg_brightness !== undefined ? cfg.bg_brightness : 100);
+    dom.glassOpacity.value = String(cfg.glass_opacity !== undefined ? cfg.glass_opacity : 18);
+    dom.glassBlur.value = String(cfg.glass_blur !== undefined ? cfg.glass_blur : 24);
+    dom.glassTone.value = cfg.glass_tone === "light" ? "light" : "dark";
+    updateDrawerVisibilityAndLabels();
+  }
+
+  function updateDrawerVisibilityAndLabels() {
+    if (!dom.mode) return;
+    var mode = dom.mode.value;
+    dom.imageSection.style.display = mode === "image" ? "flex" : "none";
+    dom.fitSection.style.display = mode === "image" ? "flex" : "none";
+    dom.solidSection.style.display = mode === "solid" ? "flex" : "none";
+
+    dom.lblColor.textContent = dom.color.value;
+    dom.lblBgBlur.textContent = dom.bgBlur.value + "px";
+    dom.lblBgDarken.textContent = dom.bgDarken.value + "%";
+    dom.lblBgBrightness.textContent = dom.bgBrightness.value + "%";
+    dom.lblGlassOpacity.textContent = dom.glassOpacity.value + "%";
+    dom.lblGlassBlur.textContent = dom.glassBlur.value + "px";
+
+    var swatches = dom.drawer.querySelectorAll(".drawer-swatch");
+    for (var i = 0; i < swatches.length; i++) {
+      var sw = swatches[i];
+      sw.classList.toggle(
+        "active",
+        sw.getAttribute("data-color").toLowerCase() === dom.color.value.toLowerCase()
+      );
+    }
+  }
+
+  function readDraftFromForm() {
+    return {
+      background_mode: dom.mode.value,
+      background_color: dom.color.value,
+      image_fit: dom.fit.value,
+      bg_blur: Number(dom.bgBlur.value),
+      bg_darken: Number(dom.bgDarken.value),
+      bg_brightness: Number(dom.bgBrightness.value),
+      glass_opacity: Number(dom.glassOpacity.value),
+      glass_blur: Number(dom.glassBlur.value),
+      glass_tone: dom.glassTone.value,
+      has_custom_image: Boolean(state.serverSettings.has_custom_image || state.localFilePreviewDataUrl),
+      image_version: state.serverSettings.image_version || null
+    };
+  }
+
+  function onDraftChanged() {
+    updateDrawerVisibilityAndLabels();
+    state.draftSettings = readDraftFromForm();
+    applyEffectiveAppearance();
+  }
+
+  function openDrawer() {
+    if (!dom.drawerBackdrop) return;
+    state.draftSettings = Object.assign({}, getEffectiveSettings());
+    syncFormFromSettings(state.draftSettings);
+    dom.status.textContent = state.weOverrideEnabled
+      ? "Wallpaper Engine 덮어쓰기 모드가 켜져 있습니다."
+      : "";
+    dom.drawerBackdrop.classList.remove("is-hidden");
+  }
+
+  function closeDrawer(discardDraft) {
+    if (!dom.drawerBackdrop) return;
+    dom.drawerBackdrop.classList.add("is-hidden");
+    if (discardDraft) {
+      state.draftSettings = null;
+      state.localFilePreviewDataUrl = null;
+      applyEffectiveAppearance();
+    }
+  }
+
+  function bindEvents() {
+    if (dom.btnOpen) {
+      dom.btnOpen.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openDrawer();
+      });
+    }
+    if (dom.btnClose) {
+      dom.btnClose.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeDrawer(true);
+      });
+    }
+    if (dom.drawerBackdrop) {
+      dom.drawerBackdrop.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (e.target === dom.drawerBackdrop) {
+          closeDrawer(true);
+        }
+      });
+    }
+    if (dom.drawer) {
+      dom.drawer.addEventListener("click", function (e) {
+        e.stopPropagation();
+      });
+    }
+
+    var inputs = [
+      dom.mode, dom.fit, dom.color, dom.bgBlur,
+      dom.bgDarken, dom.bgBrightness, dom.glassOpacity, dom.glassBlur, dom.glassTone
+    ];
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i]) {
+        inputs[i].addEventListener("input", onDraftChanged);
+        inputs[i].addEventListener("change", onDraftChanged);
+      }
+    }
+
+    var swatches = dom.drawer ? dom.drawer.querySelectorAll(".drawer-swatch") : [];
+    for (var s = 0; s < swatches.length; s++) {
+      swatches[s].addEventListener("click", function (e) {
+        e.stopPropagation();
+        dom.color.value = this.getAttribute("data-color");
+        dom.mode.value = "solid";
+        onDraftChanged();
+      });
+    }
+
+    if (dom.fileInput) {
+      dom.fileInput.addEventListener("change", function () {
+        var file = dom.fileInput.files && dom.fileInput.files[0];
+        if (!file) return;
+        dom.mode.value = "image";
+        dom.status.textContent = "이미지 업로드 중...";
+
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          state.localFilePreviewDataUrl = ev.target && ev.target.result;
+          onDraftChanged();
+        };
+        reader.readAsDataURL(file);
+
+        DCG.api
+          .uploadBackgroundImage(file)
+          .then(function (saved) {
+            state.serverSettings = saved;
+            state.localFilePreviewDataUrl = null;
+            DCG.storage.saveAppearance(saved);
+            state.draftSettings = Object.assign({}, saved);
+            syncFormFromSettings(saved);
+            applyEffectiveAppearance();
+            dom.status.textContent = "이미지 업로드 및 저장 완료";
+          })
+          .catch(function (err) {
+            dom.status.textContent = "로컬 미리보기 적용됨 (백엔드 저장 실패: " + (err.message || "오프라인") + ")";
+          });
+      });
+    }
+
+    if (dom.btnSave) {
+      dom.btnSave.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var payload = readDraftFromForm();
+        dom.status.textContent = "저장 중...";
+        DCG.api
+          .saveAppearance({
+            background_mode: payload.background_mode,
+            background_color: payload.background_color,
+            image_fit: payload.image_fit,
+            bg_blur: payload.bg_blur,
+            bg_darken: payload.bg_darken,
+            bg_brightness: payload.bg_brightness,
+            glass_opacity: payload.glass_opacity,
+            glass_blur: payload.glass_blur,
+            glass_tone: payload.glass_tone
+          })
+          .then(function (saved) {
+            state.serverSettings = saved;
+            state.draftSettings = null;
+            state.localFilePreviewDataUrl = null;
+            DCG.storage.saveAppearance(saved);
+            applyEffectiveAppearance();
+            dom.status.textContent = "설정이 저장되었습니다.";
+            closeDrawer(false);
+          })
+          .catch(function () {
+            state.serverSettings = Object.assign({}, state.serverSettings, payload);
+            state.draftSettings = null;
+            DCG.storage.saveAppearance(state.serverSettings);
+            applyEffectiveAppearance();
+            dom.status.textContent = "오프라인: 브라우저 저장소에 임시 저장되었습니다.";
+          });
+      });
+    }
+
+    if (dom.btnReset) {
+      dom.btnReset.addEventListener("click", function (e) {
+        e.stopPropagation();
+        DCG.api
+          .resetAppearance()
+          .then(function (defaults) {
+            state.serverSettings = defaults;
+            state.draftSettings = Object.assign({}, defaults);
+            state.localFilePreviewDataUrl = null;
+            DCG.storage.saveAppearance(defaults);
+            syncFormFromSettings(defaults);
+            applyEffectiveAppearance();
+            dom.status.textContent = "기본값으로 복원되었습니다.";
+          })
+          .catch(function () {
+            var defaults = Object.assign({}, DCG.config.defaultAppearance);
+            state.serverSettings = defaults;
+            state.draftSettings = Object.assign({}, defaults);
+            state.localFilePreviewDataUrl = null;
+            DCG.storage.saveAppearance(defaults);
+            syncFormFromSettings(defaults);
+            applyEffectiveAppearance();
+            dom.status.textContent = "기본값으로 복원되었습니다.";
+          });
+      });
+    }
+  }
+
+  DCG.appearance = {
+    init: function () {
+      cacheDom();
+      var cached = DCG.storage.loadAppearance();
+      if (cached) {
+        state.serverSettings = Object.assign({}, DCG.config.defaultAppearance, cached);
+      }
+      applyEffectiveAppearance();
+      bindEvents();
+    },
+
+    syncFromBackend: function () {
+      return DCG.api
+        .fetchAppearance()
+        .then(function (remote) {
+          state.serverSettings = Object.assign({}, DCG.config.defaultAppearance, remote);
+          DCG.storage.saveAppearance(state.serverSettings);
+          if (!state.draftSettings) {
+            applyEffectiveAppearance();
+          }
+          return state.serverSettings;
+        })
+        .catch(function () {
+          return state.serverSettings;
+        });
+    },
+
+    applyWallpaperProperties: function (properties) {
+      if (!properties) return;
+      if (properties.use_we_appearance !== undefined) {
+        state.weOverrideEnabled = Boolean(properties.use_we_appearance.value);
+      }
+      if (properties.we_bg_mode !== undefined) {
+        state.weOverrides.background_mode = String(properties.we_bg_mode.value || "default");
+      }
+      if (properties.we_bg_image !== undefined) {
+        state.weImageUrl = weFilePathToUrl(properties.we_bg_image.value);
+      }
+      if (properties.we_image_fit !== undefined) {
+        state.weOverrides.image_fit = String(properties.we_image_fit.value || "cover");
+      }
+      if (properties.we_bg_color !== undefined) {
+        var hex = weColorToHex(properties.we_bg_color.value);
+        if (hex) state.weOverrides.background_color = hex;
+      }
+      if (properties.we_bg_blur !== undefined) {
+        state.weOverrides.bg_blur = Number(properties.we_bg_blur.value);
+      }
+      if (properties.we_bg_darken !== undefined) {
+        state.weOverrides.bg_darken = Number(properties.we_bg_darken.value);
+      }
+      if (properties.we_bg_brightness !== undefined) {
+        state.weOverrides.bg_brightness = Number(properties.we_bg_brightness.value);
+      }
+      if (properties.we_glass_opacity !== undefined) {
+        state.weOverrides.glass_opacity = Number(properties.we_glass_opacity.value);
+      }
+      if (properties.we_glass_blur !== undefined) {
+        state.weOverrides.glass_blur = Number(properties.we_glass_blur.value);
+      }
+      if (properties.we_glass_tone !== undefined) {
+        state.weOverrides.glass_tone = String(properties.we_glass_tone.value || "dark");
+      }
+      applyEffectiveAppearance();
+    },
+
+    closeDrawer: closeDrawer
+  };
+})(window);

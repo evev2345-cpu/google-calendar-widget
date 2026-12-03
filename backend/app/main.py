@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings
 from app.db import CacheDB
 from app.google_auth import GoogleAuthManager
+from app.routers import appearance as appearance_router
 from app.routers import auth as auth_router
 from app.routers import calendar as calendar_router
 from app.routers import setup_ui as setup_ui_router
@@ -101,6 +102,7 @@ def create_app(
 
     app.include_router(calendar_router.router)
     app.include_router(auth_router.router)
+    app.include_router(appearance_router.router)
     app.include_router(setup_ui_router.router)
 
     if cfg.wallpaper_dir.is_dir():

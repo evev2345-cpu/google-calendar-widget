@@ -10,7 +10,6 @@
 
   function cacheDom() {
     dom.monthTitle = document.getElementById("month-title");
-    dom.monthSubtitle = document.getElementById("month-subtitle");
     dom.weekdayRow = document.getElementById("weekday-row");
     dom.calendarGrid = document.getElementById("calendar-grid");
     dom.legendList = document.getElementById("calendar-legend");
@@ -27,7 +26,6 @@
 
   function applyVisualSettings() {
     var root = document.documentElement;
-    root.style.setProperty("--glass-blur", DCG.config.blurStrength + "px");
     root.style.setProperty("--bottom-margin", DCG.config.bottomMarginVh + "vh");
   }
 
@@ -322,7 +320,6 @@
   function renderGrid(gridData) {
     currentGrid = gridData;
     dom.monthTitle.textContent = gridData.monthTitleKo;
-    dom.monthSubtitle.textContent = gridData.monthSubtitleEn;
 
     // Weekday headers
     dom.weekdayRow.innerHTML = "";
@@ -339,14 +336,16 @@
     dom.calendarGrid.style.setProperty("--grid-rows", String(gridData.rows));
     dom.calendarGrid.innerHTML = "";
 
-    for (var i = 0; i < gridData.cells.length; i++) {
-      (function (cell) {
+    var totalCells = gridData.cells.length;
+    for (var i = 0; i < totalCells; i++) {
+      (function (cell, index) {
         var el = document.createElement("div");
         var cls = "day-cell";
         if (!cell.isCurrentMonth) cls += " is-outside";
         if (cell.isToday) cls += " is-today";
         if (cell.isSun) cls += " is-sun";
         if (cell.isSat) cls += " is-sat";
+        if (index >= totalCells - 7) cls += " is-last-row";
         el.className = cls;
 
         var head = document.createElement("div");
@@ -356,13 +355,6 @@
         num.className = "day-number";
         num.textContent = String(cell.day);
         head.appendChild(num);
-
-        if (cell.isToday) {
-          var badge = document.createElement("span");
-          badge.className = "today-badge";
-          badge.textContent = "TODAY";
-          head.appendChild(badge);
-        }
 
         var evBox = document.createElement("div");
         evBox.className = "day-events";
@@ -376,7 +368,7 @@
         });
 
         dom.calendarGrid.appendChild(el);
-      })(gridData.cells[i]);
+      })(gridData.cells[i], i);
     }
 
     // First pass with estimated capacity, then refine once layout settles

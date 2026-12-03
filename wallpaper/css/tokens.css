@@ -1,96 +1,117 @@
 :root {
-  /* Deep Navy Background & Ambient Glows */
-  --bg-deep: #040814;
-  --bg-navy: #091228;
-  --bg-indigo: #0d1938;
-  --glow-blue: rgba(59, 130, 246, 0.24);
-  --glow-purple: rgba(139, 92, 246, 0.22);
-  --glow-cyan: rgba(56, 189, 248, 0.12);
+  /* 5-Layer Background & Liquid Glass Dynamic Variables */
+  --bg-solid-color: #1c2430;
+  --bg-blur: 0px;
+  --bg-blur-scale: 1;
+  --bg-brightness: 100%;
+  --bg-darken: 0.18;
 
-  /* Glassmorphism Surface Tokens */
-  --glass-blur: 18px;
-  --glass-bg: linear-gradient(
-    145deg,
-    rgba(16, 28, 58, 0.72) 0%,
-    rgba(10, 18, 40, 0.62) 55%,
-    rgba(15, 22, 48, 0.7) 100%
-  );
-  --glass-border: rgba(164, 194, 255, 0.18);
-  --glass-highlight: rgba(255, 255, 255, 0.12);
-  --shadow-panel:
-    0 24px 64px rgba(2, 6, 20, 0.65),
-    0 4px 20px rgba(10, 22, 55, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --glass-blur: 24px;
+  --glass-opacity: 0.18;
+  --glass-tint-rgb: 18, 22, 30;
+  --glass-specular: rgba(255, 255, 255, 0.42);
+  --glass-specular-soft: rgba(255, 255, 255, 0.18);
+  --glass-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.28),
+    0 4px 14px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    inset 1px 0 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
 
-  /* Day Cells (Lightweight translucent gradient without per-cell backdrop-filter) */
-  --cell-bg: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.045) 0%,
-    rgba(14, 24, 52, 0.36) 100%
-  );
-  --cell-bg-hover: linear-gradient(
-    180deg,
-    rgba(59, 130, 246, 0.1) 0%,
-    rgba(20, 34, 72, 0.5) 100%
-  );
-  --cell-bg-muted: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.015) 0%,
-    rgba(7, 13, 30, 0.32) 100%
-  );
-  --cell-border: rgba(148, 178, 245, 0.11);
-  --cell-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  /* Continuous Glass Grid Hairlines */
+  --hairline: rgba(255, 255, 255, 0.14);
+  --hairline-strong: rgba(255, 255, 255, 0.22);
 
-  /* Today Highlight */
-  --today-border: #3b82f6;
-  --today-bg: linear-gradient(
-    165deg,
-    rgba(59, 130, 246, 0.22) 0%,
-    rgba(139, 92, 246, 0.14) 55%,
-    rgba(15, 29, 66, 0.55) 100%
-  );
-  --today-glow:
-    0 0 0 1px rgba(96, 165, 250, 0.65),
-    0 0 22px rgba(59, 130, 246, 0.32),
-    inset 0 1px 0 rgba(191, 219, 254, 0.25);
+  /* Controls & Subtle Highlights */
+  --control-bg: rgba(255, 255, 255, 0.09);
+  --control-bg-hover: rgba(255, 255, 255, 0.18);
+  --control-border: rgba(255, 255, 255, 0.22);
+  --today-tint: rgba(255, 255, 255, 0.1);
+  --today-num-bg: rgba(255, 255, 255, 0.92);
+  --today-num-fg: #11161f;
 
-  /* Accent Colors */
-  --accent-blue: #60a5fa;
-  --accent-blue-strong: #3b82f6;
-  --accent-purple: #a78bfa;
-  --accent-purple-strong: #8b5cf6;
-  --accent-green: #34d399;
-  --accent-amber: #fbbf24;
-  --accent-red: #f87171;
+  /* Event Pill Surface */
+  --event-bg: rgba(16, 20, 28, 0.34);
+  --event-bg-hover: rgba(16, 20, 28, 0.5);
+  --event-border: rgba(255, 255, 255, 0.12);
+  --more-bg: rgba(255, 255, 255, 0.12);
+  --more-bg-hover: rgba(255, 255, 255, 0.22);
 
   /* Typography */
   --font-sans: "Pretendard Variable", "Pretendard", "Segoe UI Variable", "Segoe UI", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "Cascadia Mono", "Consolas", "Segoe UI", monospace;
+  --font-mono: "Cascadia Mono", "Segoe UI Variable", "Consolas", monospace;
 
-  --text-primary: #f1f5ff;
-  --text-secondary: rgba(203, 218, 248, 0.78);
-  --text-muted: rgba(148, 170, 216, 0.55);
-  --text-sunday: #fda4af;
-  --text-saturday: #93c5fd;
+  --text-primary: rgba(255, 255, 255, 0.96);
+  --text-secondary: rgba(255, 255, 255, 0.78);
+  --text-muted: rgba(255, 255, 255, 0.54);
+  --text-sunday: rgba(255, 168, 174, 0.92);
+  --text-saturday: rgba(166, 208, 255, 0.92);
+  --text-shadow-readability: 0 1px 2px rgba(0, 0, 0, 0.28);
 
-  /* Layout & Fluid Resolution Scaling (FHD 1920x1080 -> QHD 2560x1440 -> 4K 3840x2160) */
+  /* Status Dots (Subtle, no neon glow) */
+  --status-ok: #34d399;
+  --status-warn: #fbbf24;
+  --status-err: #f87171;
+  --status-neutral: #94a3b8;
+
+  /* Popover / Overlay Surface */
+  --overlay-bg: rgba(18, 22, 30, 0.74);
+  --overlay-border: rgba(255, 255, 255, 0.24);
+
+  /* Layout & Fluid Scaling (FHD 1920x1080 -> QHD 2560x1440 -> 4K 3840x2160) */
   --top-margin: 4vh;
   --bottom-margin: 6vh;
-  --shell-radius: clamp(18px, 1.35vw, 34px);
-  --cell-radius: clamp(10px, 0.75vw, 18px);
-  --pill-radius: clamp(5px, 0.4vw, 10px);
-  --shell-pad-x: clamp(18px, 1.8vw, 44px);
-  --shell-pad-y: clamp(14px, 1.5vh, 34px);
-  --grid-gap: clamp(6px, 0.55vw, 14px);
+  --shell-radius: clamp(20px, 1.5vw, 38px);
+  --pill-radius: clamp(5px, 0.38vw, 10px);
+  --shell-pad-x: clamp(20px, 1.9vw, 48px);
+  --shell-pad-y: clamp(16px, 1.6vh, 36px);
 
-  --fs-title: clamp(22px, 1.75vw, 46px);
-  --fs-subtitle: clamp(11px, 0.72vw, 18px);
-  --fs-clock: clamp(24px, 1.9vw, 50px);
-  --fs-date: clamp(11px, 0.78vw, 20px);
-  --fs-weekday: clamp(11px, 0.76vw, 19px);
-  --fs-daynum: clamp(12px, 0.85vw, 22px);
-  --fs-event: clamp(10.5px, 0.7vw, 18px);
+  --fs-title: clamp(22px, 1.68vw, 44px);
+  --fs-clock: clamp(24px, 1.85vw, 48px);
+  --fs-date: clamp(11px, 0.76vw, 19px);
+  --fs-weekday: clamp(11px, 0.74vw, 18px);
+  --fs-daynum: clamp(12px, 0.84vw, 22px);
+  --fs-event: clamp(10.5px, 0.7vw, 17.5px);
   --fs-meta: clamp(11px, 0.72vw, 18px);
-  --event-row-h: clamp(20px, 2.05vh, 40px);
-  --event-gap: clamp(3px, 0.35vh, 7px);
+  --event-row-h: clamp(21px, 2.05vh, 40px);
+  --event-gap: clamp(3px, 0.34vh, 7px);
+}
+
+/* Light Glass Tone (for very bright / snow / daylight backgrounds) */
+:root[data-glass-tone="light"] {
+  --glass-tint-rgb: 255, 255, 255;
+  --glass-specular: rgba(255, 255, 255, 0.72);
+  --glass-specular-soft: rgba(255, 255, 255, 0.34);
+  --glass-shadow:
+    0 24px 60px rgba(15, 23, 42, 0.16),
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 1px 0 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.08);
+
+  --hairline: rgba(15, 23, 42, 0.12);
+  --hairline-strong: rgba(15, 23, 42, 0.2);
+
+  --control-bg: rgba(255, 255, 255, 0.36);
+  --control-bg-hover: rgba(255, 255, 255, 0.56);
+  --control-border: rgba(15, 23, 42, 0.14);
+  --today-tint: rgba(255, 255, 255, 0.28);
+  --today-num-bg: #18212f;
+  --today-num-fg: #ffffff;
+
+  --event-bg: rgba(255, 255, 255, 0.44);
+  --event-bg-hover: rgba(255, 255, 255, 0.65);
+  --event-border: rgba(15, 23, 42, 0.1);
+  --more-bg: rgba(15, 23, 42, 0.09);
+  --more-bg-hover: rgba(15, 23, 42, 0.16);
+
+  --text-primary: rgba(16, 22, 34, 0.94);
+  --text-secondary: rgba(24, 33, 50, 0.76);
+  --text-muted: rgba(38, 49, 68, 0.58);
+  --text-sunday: #b91c1c;
+  --text-saturday: #1d4ed8;
+  --text-shadow-readability: 0 1px 1px rgba(255, 255, 255, 0.35);
+
+  --overlay-bg: rgba(245, 248, 252, 0.82);
+  --overlay-border: rgba(15, 23, 42, 0.16);
 }

@@ -8,11 +8,23 @@
     port: 18420,
     pollIntervalMs: 300000, // 5 minutes
     requestTimeoutMs: 6000,
-    blurStrength: 18,
     bottomMarginVh: 6,
     weekStart: 0, // 0 = Sunday, 1 = Monday
     showSeconds: true,
-    demoMode: false
+    demoMode: false,
+    defaultAppearance: {
+      background_mode: "default",
+      background_color: "#1c2430",
+      image_fit: "cover",
+      bg_blur: 0,
+      bg_darken: 18,
+      bg_brightness: 100,
+      glass_opacity: 18,
+      glass_blur: 24,
+      glass_tone: "dark",
+      has_custom_image: false,
+      image_version: null
+    }
   };
 
   DCG.getApiBase = function () {

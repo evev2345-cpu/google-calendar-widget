@@ -1,21 +1,12 @@
 {
   "title": "Desktop Calendar Glass",
-  "description": "Dark Glassmorphism monthly Google Calendar wallpaper for Wallpaper Engine.",
+  "description": "Apple Liquid Glass inspired monthly Google Calendar wallpaper with customizable background layers.",
   "type": "web",
   "file": "index.html",
   "general": {
     "properties": {
-      "blur_strength": {
-        "order": 1,
-        "text": "글래스 블러 강도 (Blur px)",
-        "type": "slider",
-        "min": 0,
-        "max": 28,
-        "value": 18,
-        "editable": true
-      },
       "bottom_margin": {
-        "order": 2,
+        "order": 1,
         "text": "하단 여백 - 작업표시줄 회피 (vh)",
         "type": "slider",
         "min": 2,
@@ -24,7 +15,7 @@
         "editable": true
       },
       "week_start": {
-        "order": 3,
+        "order": 2,
         "text": "주 시작 요일 (Week Start)",
         "type": "combo",
         "options": [
@@ -34,22 +25,127 @@
         "value": 0
       },
       "show_seconds": {
-        "order": 4,
+        "order": 3,
         "text": "시계 초 표시 (Show Seconds)",
         "type": "bool",
         "value": true
       },
       "demo_mode": {
-        "order": 5,
+        "order": 4,
         "text": "데모 일정 강제 사용 (Demo Mode)",
         "type": "bool",
         "value": false
       },
       "backend_port": {
-        "order": 6,
+        "order": 5,
         "text": "로컬 백엔드 포트 (Backend Port)",
         "type": "textinput",
         "value": "18420"
+      },
+      "use_we_appearance": {
+        "order": 6,
+        "text": "Wallpaper Engine 외관 덮어쓰기 (끄면 /setup 단일 설정 사용)",
+        "type": "bool",
+        "value": false
+      },
+      "we_bg_mode": {
+        "order": 7,
+        "text": "[WE 덮어쓰기] 배경 종류",
+        "type": "combo",
+        "options": [
+          { "label": "기본 제공 배경", "value": "default" },
+          { "label": "사용자 지정 이미지", "value": "image" },
+          { "label": "단색 배경", "value": "solid" }
+        ],
+        "value": "default",
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_bg_image": {
+        "order": 8,
+        "text": "[WE 덮어쓰기] 배경 이미지 파일",
+        "type": "file",
+        "fileType": "image",
+        "value": "",
+        "condition": "use_we_appearance.value == true && we_bg_mode.value == 'image'"
+      },
+      "we_image_fit": {
+        "order": 9,
+        "text": "[WE 덮어쓰기] 이미지 표시 방식",
+        "type": "combo",
+        "options": [
+          { "label": "Cover", "value": "cover" },
+          { "label": "Contain", "value": "contain" }
+        ],
+        "value": "cover",
+        "condition": "use_we_appearance.value == true && we_bg_mode.value == 'image'"
+      },
+      "we_bg_color": {
+        "order": 10,
+        "text": "[WE 덮어쓰기] 단색 배경 색상",
+        "type": "color",
+        "value": "0.11 0.14 0.19",
+        "condition": "use_we_appearance.value == true && we_bg_mode.value == 'solid'"
+      },
+      "we_bg_blur": {
+        "order": 11,
+        "text": "[WE 덮어쓰기] 배경 블러 (px)",
+        "type": "slider",
+        "min": 0,
+        "max": 30,
+        "value": 0,
+        "editable": true,
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_bg_darken": {
+        "order": 12,
+        "text": "[WE 덮어쓰기] 배경 어둡게 (%)",
+        "type": "slider",
+        "min": 0,
+        "max": 70,
+        "value": 18,
+        "editable": true,
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_bg_brightness": {
+        "order": 13,
+        "text": "[WE 덮어쓰기] 배경 밝기 (%)",
+        "type": "slider",
+        "min": 50,
+        "max": 150,
+        "value": 100,
+        "editable": true,
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_glass_opacity": {
+        "order": 14,
+        "text": "[WE 덮어쓰기] 유리 패널 불투명도 (%)",
+        "type": "slider",
+        "min": 4,
+        "max": 60,
+        "value": 18,
+        "editable": true,
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_glass_blur": {
+        "order": 15,
+        "text": "[WE 덮어쓰기] 유리 패널 블러 (px)",
+        "type": "slider",
+        "min": 0,
+        "max": 40,
+        "value": 24,
+        "editable": true,
+        "condition": "use_we_appearance.value == true"
+      },
+      "we_glass_tone": {
+        "order": 16,
+        "text": "[WE 덮어쓰기] 유리 텍스트 톤",
+        "type": "combo",
+        "options": [
+          { "label": "어두운 유리 (밝은 글씨)", "value": "dark" },
+          { "label": "밝은 유리 (어두운 글씨)", "value": "light" }
+        ],
+        "value": "dark",
+        "condition": "use_we_appearance.value == true"
       }
     }
   }

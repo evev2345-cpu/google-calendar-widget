@@ -47,7 +47,6 @@
         })
         .then(function (payload) {
           var syncState = (payload && payload.sync_status && payload.sync_status.status) || "connected";
-          // Only overwrite browser cache when backend returned authenticated or cached real data
           if (payload && payload.sync_status && (payload.sync_status.authenticated || (payload.events && payload.events.length > 0))) {
             DCG.storage.saveMonthPayload(year, month, payload);
           }
@@ -63,7 +62,7 @@
             cachedPayload.sync_status = Object.assign({}, cachedPayload.sync_status || {}, {
               status: "offline",
               from_cache: true,
-              message: "백엔드 오프라인 · 브라우저 캐시 표시 중"
+              message: "백엔드 오프라인 · 브라우저 캐시 표시"
             });
             return {
               source: "local_cache",
@@ -104,6 +103,60 @@
         .then(function () {
           return DCG.api.fetchMonth(year, month);
         });
+    },
+
+    fetchAppearance: function () {
+      var url = DCG.getApiBase() + "/api/appearance";
+      return fetchWithTimeout(url, { method: "GET" }, DCG.config.requestTimeoutMs).then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      });
+    },
+
+    saveAppearance: function (payload) {
+      var url = DCG.getApiBase() + "/api/appearance";
+      return fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        },
+        DCG.config.requestTimeoutMs
+      ).then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      });
+    },
+
+    resetAppearance: function () {
+      var url = DCG.getApiBase() + "/api/appearance/reset";
+      return fetchWithTimeout(url, { method: "POST" }, DCG.config.requestTimeoutMs).then(function (res) {
+        if (!res.ok) {
+          throw new Error("HTTP " + res.status);
+        }
+        return res.json();
+      });
+    },
+
+    uploadBackgroundImage: function (file) {
+      var url = DCG.getApiBase() + "/api/appearance/background-image";
+      var formData = new FormData();
+      formData.append("file", file);
+      return fetchWithTimeout(url, { method: "POST", body: formData }, 20000).then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () {
+            return {};
+          }).then(function (err) {
+            throw new Error(err.detail || "HTTP " + res.status);
+          });
+        }
+        return res.json();
+      });
     }
   };
 })(window);

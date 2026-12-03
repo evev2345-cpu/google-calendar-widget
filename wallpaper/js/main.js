@@ -30,6 +30,7 @@
 
   function loadViewMonth() {
     DCG.renderer.setSyncingState();
+    DCG.appearance.syncFromBackend();
     return DCG.api
       .fetchMonth(state.viewYear, state.viewMonth)
       .then(function (result) {
@@ -126,6 +127,7 @@
       btnSync.addEventListener("click", function (e) {
         e.stopPropagation();
         DCG.renderer.setSyncingState();
+        DCG.appearance.syncFromBackend();
         DCG.api
           .triggerSync(state.viewYear, state.viewMonth)
           .then(function (result) {
@@ -141,6 +143,7 @@
     global.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
         DCG.renderer.closeDayPopover();
+        DCG.appearance.closeDrawer(true);
       }
     });
   }
@@ -151,12 +154,6 @@
       var needsGridRerender = false;
       var needsRefetch = false;
 
-      if (properties.blur_strength !== undefined) {
-        var blur = Number(properties.blur_strength.value);
-        if (Number.isFinite(blur)) {
-          DCG.config.blurStrength = Math.max(0, Math.min(28, blur));
-        }
-      }
       if (properties.bottom_margin !== undefined) {
         var margin = Number(properties.bottom_margin.value);
         if (Number.isFinite(margin)) {
@@ -187,6 +184,8 @@
       }
 
       DCG.renderer.applyVisualSettings();
+      DCG.appearance.applyWallpaperProperties(properties);
+
       if (needsRefetch) {
         loadViewMonth();
       } else if (needsGridRerender) {
@@ -206,6 +205,7 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
+    DCG.appearance.init();
     DCG.renderer.init();
     bindControls();
     startTimers();
