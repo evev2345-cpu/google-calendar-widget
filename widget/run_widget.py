@@ -161,16 +161,20 @@ class WidgetController:
         self._closing: bool = False
 
     def _resolve_hwnd(self) -> int:
-        if self.hwnd:
-            return self.hwnd
         if self.window is not None and getattr(self.window, "native", None) is not None:
             try:
-                self.hwnd = int(self.window.native.Handle.ToInt64())
+                live = int(self.window.native.Handle.ToInt64())
+                if live:
+                    self.hwnd = live
+                    return live
             except Exception:
                 try:
-                    self.hwnd = int(self.window.native.Handle.ToInt32())
+                    live = int(self.window.native.Handle.ToInt32())
+                    if live:
+                        self.hwnd = live
+                        return live
                 except Exception:
-                    self.hwnd = 0
+                    pass
         if not self.hwnd:
             self.hwnd = w32.find_hwnd_by_title(WIDGET_TITLE)
         return self.hwnd
@@ -198,7 +202,6 @@ class WidgetController:
                 import System.Drawing as Drawing  # type: ignore
 
                 native.BackColor = Drawing.Color.Black
-                native.ShowInTaskbar = False
             except Exception as exc:
                 self.logger.debug("WinForms BackColor tweak skipped: %s", exc)
 
@@ -206,7 +209,14 @@ class WidgetController:
         w32.apply_windows11_acrylic(hwnd, dark_mode=True)
         if not self.unlocked:
             w32.send_to_desktop_bottom(hwnd)
-        self.logger.info("Applied Win32 Acrylic + ToolWindow styles to HWND=%s", hwnd)
+        rect = w32.get_window_rect(hwnd)
+        vis = bool(ctypes.windll.user32.IsWindowVisible(ctypes.wintypes.HWND(hwnd)))
+        self.logger.info(
+            "Applied Win32 Acrylic + ToolWindow styles to HWND=%s visible=%s rect=%s",
+            hwnd,
+            vis,
+            rect,
+        )
 
     def _hook_winforms_events(self) -> None:
         native = getattr(self.window, "native", None)
@@ -238,6 +248,23 @@ class WidgetController:
     def on_shown(self) -> None:
         self._run_on_ui_thread(self._apply_native_styles)
         self._run_on_ui_thread(self._hook_winforms_events)
+
+    def on_loaded(self) -> None:
+        if self.window is not None:
+            try:
+                self.window.show()
+            except Exception:
+                pass
+        self._run_on_ui_thread(self._apply_native_styles)
+
+    def show_foreground(self, _icon=None, _item=None) -> None:
+        if self.window is not None:
+            try:
+                self.window.show()
+            except Exception:
+                pass
+        hwnd = self._resolve_hwnd()
+        self._run_on_ui_thread(lambda: w32.bring_to_front(hwnd))
 
     def start_drag(self) -> None:
         if not self.unlocked:
@@ -312,6 +339,7 @@ class WidgetController:
 
     def start_tray(self) -> None:
         menu = pystray.Menu(
+            pystray.MenuItem("위젯 앞으로 보기", self.show_foreground),
             pystray.MenuItem(
                 "이동 / 크기 조절 모드",
                 self.toggle_unlock,
@@ -375,6 +403,7 @@ def main() -> int:
     )
     controller.window = window
     window.events.shown += controller.on_shown
+    window.events.loaded += controller.on_loaded
     controller.start_tray()
 
     try:
