@@ -34,7 +34,7 @@ public partial class MainWindow : Window
     private bool _isDesktopMode = true;
     private bool _unlocked;
     private bool _closing;
-    private bool _updatingControls;
+    private bool _updatingControls = true;
     private IntPtr _hwnd;
     private IntPtr _desktopParent;
     private (int X, int Y, int W, int H) _lastScreenRect;
@@ -111,6 +111,7 @@ public partial class MainWindow : Window
 
         // Always boot cleanly pinned behind desktop icons
         EnterDesktopMode();
+        _updatingControls = false;
 
         await SyncNowAsync();
     }
@@ -892,7 +893,7 @@ public partial class MainWindow : Window
 
     private void ApplyDraftFromControls()
     {
-        if (_updatingControls) return;
+        if (_updatingControls || !IsLoaded) return;
         _settings.Language = (CmbLanguage.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "auto";
         _settings.GlassTone = (CmbGlassTone.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "dark";
         _settings.UiTextScale = (int)SldUiTextScale.Value;
