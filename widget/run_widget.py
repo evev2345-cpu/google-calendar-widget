@@ -227,8 +227,7 @@ class WidgetController:
         self._closing: bool = False
         self._lock = threading.Lock()
         self._watchdog_started: bool = False
-        self._hotspot_form = None
-        self._hotspot_hwnd: int = 0
+        self._click_watcher = w32.DesktopClickWatcher(self._on_desktop_left_click)
         self._last_mode_switch_ts: float = 0.0
 
     def _resolve_hwnd(self) -> int:
@@ -297,7 +296,7 @@ class WidgetController:
             )
             self._desktop_parent_hwnd = parent_hwnd
             self._last_virtual_rect = w32.get_virtual_screen_rect()
-            self._ensure_hotspot(self._last_screen_rect)
+            self._click_watcher.start()
             self.logger.info(
                 "Applied Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
                 hwnd,
@@ -307,7 +306,6 @@ class WidgetController:
                 self._last_screen_rect,
             )
         else:
-            self._hide_hotspot()
             rect = w32.get_window_rect(hwnd)
             if rect and rect[2] >= 300 and rect[3] >= 200:
                 self._last_screen_rect = rect
@@ -321,72 +319,29 @@ class WidgetController:
                 rect,
             )
 
-    def _ensure_hotspot(self, rect: tuple[int, int, int, int]) -> None:
-        """Create/position a 46x46px invisible clickable overlay directly over the ⚙ button."""
-        if sys.platform != "win32" or self._closing:
+    def _on_desktop_left_click(self, screen_x: int, screen_y: int) -> None:
+        """Invoked from DesktopClickWatcher on a genuine left-click; runs hit-test off-hook."""
+        if self._closing or self.mode != "desktop":
             return
-        x, y, w, h = rect
-        size = 46
-        hx = int(x + w - 62)
-        hy = int(y + h - 58)
-        try:
-            import System.Drawing as Drawing  # type: ignore
-            import System.Windows.Forms as WinForms  # type: ignore
+        rx, ry, rw, rh = self._last_screen_rect
+        if not (rx <= screen_x <= rx + rw and ry <= screen_y <= ry + rh):
+            return
 
-            if self._hotspot_form is None:
-                form = WinForms.Form()
-                form.FormBorderStyle = getattr(WinForms.FormBorderStyle, "None")
-                form.ShowInTaskbar = False
-                form.TopMost = False
-                form.StartPosition = WinForms.FormStartPosition.Manual
-                form.BackColor = Drawing.Color.Black
-                form.Opacity = 0.02  # Visually invisible, 100% clickable on Windows
-                form.Cursor = WinForms.Cursors.Hand
-                form.Text = "DCG Settings Hotspot"
-                form.Bounds = Drawing.Rectangle(hx, hy, size, size)
-
-                def _on_click(_sender, _args):
-                    threading.Thread(
-                        target=self.open_settings_from_desktop,
-                        name="dcg-hotspot-click",
-                        daemon=True,
-                    ).start()
-
-                form.Click += _on_click
-                form.Show()
-                self._hotspot_form = form
-                self._hotspot_hwnd = int(form.Handle.ToInt64())
-                w32.apply_toolwindow_style(self._hotspot_hwnd)
+        def _handle() -> None:
+            if self._closing or self.mode != "desktop":
+                return
+            if not w32.is_empty_desktop_at(screen_x, screen_y):
+                return
+            is_settings_btn = (screen_x >= rx + rw - 64) and (screen_y >= ry + rh - 60)
+            if is_settings_btn:
+                self.open_settings_from_desktop()
             else:
-                self._hotspot_form.Bounds = Drawing.Rectangle(hx, hy, size, size)
-                if not self._hotspot_form.Visible:
-                    self._hotspot_form.Show()
+                self.set_mode("widget")
 
-            if self._hotspot_hwnd:
-                # Keep above desktop icons, strictly below normal application windows
-                w32.send_to_desktop_bottom(self._hotspot_hwnd)
-        except Exception as exc:
-            self.logger.debug("Settings hotspot setup skipped: %s", exc)
-
-    def _hide_hotspot(self) -> None:
-        if self._hotspot_form is not None:
-            try:
-                self._hotspot_form.Hide()
-            except Exception:
-                pass
-
-    def _destroy_hotspot(self) -> None:
-        if self._hotspot_form is not None:
-            try:
-                self._hotspot_form.Close()
-                self._hotspot_form.Dispose()
-            except Exception:
-                pass
-            self._hotspot_form = None
-            self._hotspot_hwnd = 0
+        threading.Thread(target=_handle, name="dcg-desktop-click-handle", daemon=True).start()
 
     def open_settings_from_desktop(self) -> None:
-        """Called when the user clicks the always-clickable ⚙ hotspot in Desktop Mode."""
+        """Pop calendar forward and open Settings Drawer."""
         if self.mode != "widget":
             self.set_mode("widget")
         else:
@@ -451,7 +406,7 @@ class WidgetController:
                     )
                     self._desktop_parent_hwnd = parent_hwnd
                     self._last_virtual_rect = w32.get_virtual_screen_rect()
-                    self._ensure_hotspot(rect)
+                    self._click_watcher.start()
                     self.logger.info(
                         "Switched to Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
                         hwnd,
@@ -468,7 +423,6 @@ class WidgetController:
                 self._last_mode_switch_ts = time.monotonic()
 
                 def _do_detach() -> None:
-                    self._hide_hotspot()
                     w32.detach_from_desktop_mode(
                         hwnd,
                         rect,
@@ -705,12 +659,9 @@ class WidgetController:
 
         parent = self._desktop_parent_hwnd
         self._desktop_parent_hwnd = 0
+        self._click_watcher.stop()
         if hwnd:
-            def _cleanup() -> None:
-                self._destroy_hotspot()
-                w32.cleanup_desktop_window(hwnd, parent)
-
-            self._run_on_ui_thread(_cleanup)
+            self._run_on_ui_thread(lambda: w32.cleanup_desktop_window(hwnd, parent))
             time.sleep(0.08)
 
         if self.tray is not None:

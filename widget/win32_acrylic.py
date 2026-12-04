@@ -460,3 +460,225 @@ def cleanup_desktop_window(hwnd: int, prev_parent: int = 0) -> None:
         user32.SetParent(wintypes.HWND(hwnd), wintypes.HWND(0))
     if prev_parent and is_window_valid(prev_parent):
         user32.InvalidateRect(wintypes.HWND(prev_parent), None, True)
+
+
+# =========================================================
+# Desktop Empty-Space Click Detection (Protects Icons & Apps)
+# =========================================================
+WH_MOUSE_LL = 14
+WM_LBUTTONDOWN = 0x0201
+WM_LBUTTONUP = 0x0202
+WM_QUIT = 0x0012
+LVM_HITTEST = 0x1012
+PROCESS_VM_OPERATION = 0x0008
+PROCESS_VM_READ = 0x0010
+PROCESS_VM_WRITE = 0x0020
+MEM_COMMIT = 0x1000
+MEM_RESERVE = 0x2000
+MEM_RELEASE = 0x8000
+PAGE_READWRITE = 0x04
+
+
+class _MSLLHOOKSTRUCT(ctypes.Structure):
+    _fields_ = [
+        ("pt", wintypes.POINT),
+        ("mouseData", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _LVHITTESTINFO(ctypes.Structure):
+    _fields_ = [
+        ("pt", wintypes.POINT),
+        ("flags", wintypes.UINT),
+        ("iItem", ctypes.c_int),
+        ("iSubItem", ctypes.c_int),
+        ("iGroup", ctypes.c_int),
+    ]
+
+
+def _get_class_name(hwnd: int) -> str:
+    if not hwnd:
+        return ""
+    buf = ctypes.create_unicode_buffer(128)
+    _user32().GetClassNameW(wintypes.HWND(hwnd), buf, 128)
+    return buf.value
+
+
+def is_empty_desktop_at(screen_x: int, screen_y: int) -> bool:
+    """Return True iff (screen_x, screen_y) hits the Windows desktop with NO icon underneath.
+
+    Returns False over any normal application, taskbar, Rainmeter widget, or desktop icon.
+    """
+    if sys.platform != "win32":
+        return False
+
+    user32 = _user32()
+    kernel32 = ctypes.windll.kernel32
+
+    pt = wintypes.POINT(int(screen_x), int(screen_y))
+    hit_hwnd = int(user32.WindowFromPoint(pt) or 0)
+    if not hit_hwnd:
+        return False
+
+    cls = _get_class_name(hit_hwnd)
+    if cls not in ("SysListView32", "SHELLDLL_DefView", "WorkerW", "Progman"):
+        return False
+
+    if cls != "SysListView32":
+        return True
+
+    # Verify it's actually the desktop SysListView32 (parent is SHELLDLL_DefView)
+    parent_cls = _get_class_name(get_parent_hwnd(hit_hwnd))
+    if parent_cls != "SHELLDLL_DefView":
+        return False
+
+    # Run LVM_HITTEST inside explorer.exe to check whether a desktop icon is under the cursor
+    pid = wintypes.DWORD(0)
+    user32.GetWindowThreadProcessId(wintypes.HWND(hit_hwnd), ctypes.byref(pid))
+    if not pid.value:
+        return True
+
+    client_pt = wintypes.POINT(int(screen_x), int(screen_y))
+    user32.ScreenToClient(wintypes.HWND(hit_hwnd), ctypes.byref(client_pt))
+    info = _LVHITTESTINFO(pt=client_pt, flags=0, iItem=-1, iSubItem=0, iGroup=0)
+
+    h_proc = kernel32.OpenProcess(
+        PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE,
+        False,
+        pid.value,
+    )
+    if not h_proc:
+        return True
+
+    remote_mem = None
+    try:
+        kernel32.VirtualAllocEx.restype = ctypes.c_void_p
+        kernel32.VirtualAllocEx.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+            wintypes.DWORD,
+            wintypes.DWORD,
+        ]
+        remote_mem = kernel32.VirtualAllocEx(
+            h_proc, None, ctypes.sizeof(info), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
+        )
+        if not remote_mem:
+            return True
+
+        written = ctypes.c_size_t(0)
+        kernel32.WriteProcessMemory.argtypes = [
+            wintypes.HANDLE,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        kernel32.WriteProcessMemory(
+            h_proc, remote_mem, ctypes.byref(info), ctypes.sizeof(info), ctypes.byref(written)
+        )
+
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, ctypes.c_void_p]
+        user32.SendMessageW.restype = ctypes.c_ssize_t
+        hit_index = int(user32.SendMessageW(wintypes.HWND(hit_hwnd), LVM_HITTEST, 0, remote_mem))
+        return hit_index < 0
+    except Exception:
+        return True
+    finally:
+        if remote_mem:
+            kernel32.VirtualFreeEx.argtypes = [
+                wintypes.HANDLE,
+                ctypes.c_void_p,
+                ctypes.c_size_t,
+                wintypes.DWORD,
+            ]
+            kernel32.VirtualFreeEx(h_proc, remote_mem, 0, MEM_RELEASE)
+        kernel32.CloseHandle(h_proc)
+
+
+class DesktopClickWatcher:
+    """Lightweight WH_MOUSE_LL listener that detects left-clicks on empty desktop calendar area."""
+
+    def __init__(self, on_click_cb) -> None:
+        self._on_click_cb = on_click_cb
+        self._thread = None
+        self._thread_id: int = 0
+        self._hook = None
+        self._stop_requested: bool = False
+        self._down_pt: tuple[int, int] | None = None
+
+    def start(self) -> None:
+        if sys.platform != "win32" or self._thread is not None:
+            return
+        import threading
+
+        self._stop_requested = False
+        self._thread = threading.Thread(target=self._run, name="dcg-desktop-click-hook", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop_requested = True
+        if sys.platform == "win32" and self._thread_id:
+            try:
+                _user32().PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+            except Exception:
+                pass
+        self._thread = None
+
+    def _run(self) -> None:
+        user32 = _user32()
+        kernel32 = ctypes.windll.kernel32
+        self._thread_id = int(kernel32.GetCurrentThreadId())
+
+        HOOKPROC = ctypes.WINFUNCTYPE(
+            ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, ctypes.c_void_p
+        )
+        user32.CallNextHookEx.argtypes = [
+            wintypes.HHOOK,
+            ctypes.c_int,
+            wintypes.WPARAM,
+            ctypes.c_void_p,
+        ]
+        user32.CallNextHookEx.restype = ctypes.c_ssize_t
+        user32.SetWindowsHookExW.argtypes = [
+            ctypes.c_int,
+            HOOKPROC,
+            wintypes.HINSTANCE,
+            wintypes.DWORD,
+        ]
+        user32.SetWindowsHookExW.restype = wintypes.HHOOK
+
+        def _proc(n_code: int, w_param: int, l_param: int) -> int:
+            if n_code >= 0 and (w_param == WM_LBUTTONDOWN or w_param == WM_LBUTTONUP):
+                data = ctypes.cast(l_param, ctypes.POINTER(_MSLLHOOKSTRUCT)).contents
+                x, y = int(data.pt.x), int(data.pt.y)
+                if w_param == WM_LBUTTONDOWN:
+                    self._down_pt = (x, y)
+                elif w_param == WM_LBUTTONUP and self._down_pt is not None:
+                    dx = abs(x - self._down_pt[0])
+                    dy = abs(y - self._down_pt[1])
+                    self._down_pt = None
+                    if dx <= 6 and dy <= 6:
+                        try:
+                            self._on_click_cb(x, y)
+                        except Exception:
+                            pass
+            return user32.CallNextHookEx(self._hook, n_code, w_param, l_param)
+
+        cb = HOOKPROC(_proc)
+        self._hook = user32.SetWindowsHookExW(WH_MOUSE_LL, cb, 0, 0)
+        if not self._hook:
+            return
+
+        msg = wintypes.MSG()
+        try:
+            while not self._stop_requested and user32.GetMessageW(ctypes.byref(msg), 0, 0, 0) > 0:
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        finally:
+            if self._hook:
+                user32.UnhookWindowsHookEx(self._hook)
+                self._hook = None
