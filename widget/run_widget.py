@@ -137,25 +137,41 @@ def _default_geometry() -> dict[str, int]:
     return {"x": x, "y": y, "width": width, "height": height}
 
 
-def _load_geometry() -> dict[str, int]:
+def _load_window_state() -> dict[str, object]:
     default = _default_geometry()
+    result: dict[str, object] = {
+        "x": default["x"],
+        "y": default["y"],
+        "width": default["width"],
+        "height": default["height"],
+        "mode": "widget",
+    }
     if not GEOMETRY_PATH.is_file():
-        return default
+        return result
     try:
-        raw = json.loads(GEOMETRY_PATH.read_text(encoding="utf-8"))
-        x = int(raw["x"])
-        y = int(raw["y"])
-        width = max(720, int(raw["width"]))
-        height = max(480, int(raw["height"]))
-        return {"x": x, "y": y, "width": width, "height": height}
+        raw = json.loads(GEOMETRY_PATH.read_text(encoding="utf-8-sig"))
+        result["x"] = int(raw["x"])
+        result["y"] = int(raw["y"])
+        result["width"] = max(720, int(raw["width"]))
+        result["height"] = max(480, int(raw["height"]))
+        raw_mode = str(raw.get("mode", "widget")).lower()
+        result["mode"] = "desktop" if raw_mode == "desktop" else "widget"
+        return result
     except Exception:
-        return default
+        return result
 
 
-def _save_geometry(geom: dict[str, int]) -> None:
+def _save_window_state(geom: dict[str, int], mode: str = "widget") -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "x": int(geom["x"]),
+        "y": int(geom["y"]),
+        "width": max(720, int(geom["width"])),
+        "height": max(480, int(geom["height"])),
+        "mode": "desktop" if mode == "desktop" else "widget",
+    }
     tmp = GEOMETRY_PATH.with_suffix(".tmp")
-    tmp.write_text(json.dumps(geom, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     tmp.replace(GEOMETRY_PATH)
 
 
@@ -190,16 +206,27 @@ def _load_initial_appearance() -> tuple[str, bool]:
 
 
 class WidgetController:
-    """Coordinates pywebview window lifecycle, Win32 Acrylic styling, and system tray."""
+    """Coordinates pywebview window lifecycle, Win32 Acrylic/Desktop Mode, and system tray."""
 
-    def __init__(self, logger: logging.Logger) -> None:
+    def __init__(self, logger: logging.Logger, initial_state: dict[str, object]) -> None:
         self.logger = logger
         self.window: webview.Window | None = None
         self.tray: pystray.Icon | None = None
         self.hwnd: int = 0
         self.unlocked: bool = False
+        self.mode: str = "desktop" if initial_state.get("mode") == "desktop" else "widget"
+        self._desktop_parent_hwnd: int = 0
+        self._last_screen_rect: tuple[int, int, int, int] = (
+            int(initial_state["x"]),
+            int(initial_state["y"]),
+            int(initial_state["width"]),
+            int(initial_state["height"]),
+        )
+        self._last_virtual_rect: tuple[int, int, int, int] = w32.get_virtual_screen_rect()
         self.backdrop_mode, self.dark_mode = _load_initial_appearance()
         self._closing: bool = False
+        self._lock = threading.Lock()
+        self._watchdog_started: bool = False
 
     def _resolve_hwnd(self) -> int:
         if self.window is not None and getattr(self.window, "native", None) is not None:
@@ -252,18 +279,172 @@ class WidgetController:
             backdrop_mode=self.backdrop_mode,
             dark_mode=self.dark_mode,
         )
-        if not self.unlocked:
-            w32.send_to_desktop_bottom(hwnd)
+        if self.mode == "desktop":
+            embedded, parent_hwnd, layout = w32.attach_to_desktop_mode(
+                hwnd,
+                self._last_screen_rect,
+                backdrop_mode=self.backdrop_mode,
+                dark_mode=self.dark_mode,
+            )
+            self._desktop_parent_hwnd = parent_hwnd
+            self._last_virtual_rect = w32.get_virtual_screen_rect()
+            self.logger.info(
+                "Applied Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
+                hwnd,
+                embedded,
+                parent_hwnd,
+                layout,
+                self._last_screen_rect,
+            )
+        else:
+            if not self.unlocked:
+                w32.send_to_desktop_bottom(hwnd)
+            rect = w32.get_window_rect(hwnd)
+            if rect and rect[2] >= 300 and rect[3] >= 200:
+                self._last_screen_rect = rect
+            vis = bool(ctypes.windll.user32.IsWindowVisible(ctypes.wintypes.HWND(hwnd)))
+            self.logger.info(
+                "Applied Win32 styles HWND=%s visible=%s acrylic_ok=%s mode=%s rect=%s",
+                hwnd,
+                vis,
+                acrylic_ok,
+                self.backdrop_mode,
+                rect,
+            )
+
+    def _notify_js_mode(self) -> None:
+        if self.window is None:
+            return
+        try:
+            mode_js = "desktop" if self.mode == "desktop" else "widget"
+            unlock_js = "true" if (self.unlocked and self.mode == "widget") else "false"
+            self.window.evaluate_js(
+                f"window.DCG && window.DCG.setWidgetMode && window.DCG.setWidgetMode('{mode_js}');"
+                f"window.DCG && window.DCG.setWidgetUnlocked && window.DCG.setWidgetUnlocked({unlock_js});"
+            )
+        except Exception:
+            pass
+
+    def _update_tray_visuals(self) -> None:
+        if self.tray is None:
+            return
+        try:
+            suffix = "바탕화면 모드" if self.mode == "desktop" else "위젯 모드"
+            self.tray.title = f"Desktop Calendar Glass ({suffix})"
+            self.tray.update_menu()
+        except Exception:
+            pass
+
+    def _capture_current_screen_rect(self, hwnd: int) -> tuple[int, int, int, int]:
         rect = w32.get_window_rect(hwnd)
-        vis = bool(ctypes.windll.user32.IsWindowVisible(ctypes.wintypes.HWND(hwnd)))
-        self.logger.info(
-            "Applied Win32 styles HWND=%s visible=%s acrylic_ok=%s mode=%s rect=%s",
-            hwnd,
-            vis,
-            acrylic_ok,
-            self.backdrop_mode,
-            rect,
-        )
+        if rect and rect[2] >= 300 and rect[3] >= 200:
+            self._last_screen_rect = rect
+        return self._last_screen_rect
+
+    def set_mode(self, target_mode: str, *, persist: bool = True) -> str:
+        normalized = "desktop" if str(target_mode).lower() == "desktop" else "widget"
+        with self._lock:
+            hwnd = self._resolve_hwnd()
+            if not hwnd:
+                self.mode = normalized
+                return self.mode
+
+            rect = self._capture_current_screen_rect(hwnd)
+            prev_parent = self._desktop_parent_hwnd
+
+            if normalized == "desktop":
+                self.unlocked = False
+                self.mode = "desktop"
+
+                def _do_attach() -> None:
+                    embedded, parent_hwnd, layout = w32.attach_to_desktop_mode(
+                        hwnd,
+                        rect,
+                        backdrop_mode=self.backdrop_mode,
+                        dark_mode=self.dark_mode,
+                    )
+                    self._desktop_parent_hwnd = parent_hwnd
+                    self._last_virtual_rect = w32.get_virtual_screen_rect()
+                    self.logger.info(
+                        "Switched to Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
+                        hwnd,
+                        embedded,
+                        parent_hwnd,
+                        layout,
+                        rect,
+                    )
+
+                self._run_on_ui_thread(_do_attach)
+            else:
+                self.mode = "widget"
+                self._desktop_parent_hwnd = 0
+
+                def _do_detach() -> None:
+                    w32.detach_from_desktop_mode(
+                        hwnd,
+                        rect,
+                        prev_parent=prev_parent,
+                        backdrop_mode=self.backdrop_mode,
+                        dark_mode=self.dark_mode,
+                        bring_front=True,
+                    )
+                    self.logger.info("Switched to Widget Mode HWND=%s rect=%s", hwnd, rect)
+
+                self._run_on_ui_thread(_do_detach)
+
+            if persist:
+                x, y, w, h = rect
+                _save_window_state({"x": x, "y": y, "width": w, "height": h}, self.mode)
+
+            self._notify_js_mode()
+            self._update_tray_visuals()
+            return self.mode
+
+    def switch_to_widget_mode(self, _icon=None, _item=None) -> None:
+        if self.mode != "widget":
+            self.set_mode("widget")
+        else:
+            self.show_foreground()
+
+    def switch_to_desktop_mode(self, _icon=None, _item=None) -> None:
+        self.set_mode("desktop")
+
+    def _start_desktop_watchdog(self) -> None:
+        if self._watchdog_started:
+            return
+        self._watchdog_started = True
+
+        def _watch() -> None:
+            while not self._closing:
+                time.sleep(3.0)
+                if self._closing or self.mode != "desktop":
+                    continue
+                hwnd = self._resolve_hwnd()
+                if not hwnd:
+                    continue
+
+                needs_reattach = False
+                reason = ""
+                parent = self._desktop_parent_hwnd
+                if parent and not w32.is_window_valid(parent):
+                    needs_reattach = True
+                    reason = "explorer_restarted"
+                elif parent and w32.get_parent_hwnd(hwnd) != parent:
+                    needs_reattach = True
+                    reason = "parent_detached"
+                else:
+                    cur_vrect = w32.get_virtual_screen_rect()
+                    if cur_vrect != self._last_virtual_rect:
+                        needs_reattach = True
+                        reason = f"display_changed:{self._last_virtual_rect}->{cur_vrect}"
+
+                if needs_reattach:
+                    self.logger.warning("Desktop Mode recovery triggered (%s); waiting for shell...", reason)
+                    time.sleep(1.2)
+                    if not self._closing and self.mode == "desktop":
+                        self.set_mode("desktop", persist=False)
+
+        threading.Thread(target=_watch, name="dcg-desktop-watchdog", daemon=True).start()
 
     def set_backdrop(self, mode: str, dark_mode: bool | None = None) -> bool:
         cleaned = str(mode or "acrylic").lower()
@@ -289,12 +470,12 @@ class WidgetController:
             return
 
         def _on_deactivate(_sender, _args):
-            if not self.unlocked and not self._closing:
+            if self.mode == "widget" and not self.unlocked and not self._closing:
                 hwnd = self._resolve_hwnd()
                 w32.send_to_desktop_bottom(hwnd)
 
         def _on_size_changed(_sender, _args):
-            if not self.unlocked and not self._closing:
+            if self.mode == "widget" and not self.unlocked and not self._closing:
                 try:
                     import System.Windows.Forms as WinForms  # type: ignore
 
@@ -313,6 +494,7 @@ class WidgetController:
     def on_shown(self) -> None:
         self._run_on_ui_thread(self._apply_native_styles)
         self._run_on_ui_thread(self._hook_winforms_events)
+        self._start_desktop_watchdog()
 
     def on_loaded(self) -> None:
         if self.window is not None:
@@ -321,8 +503,13 @@ class WidgetController:
             except Exception:
                 pass
         self._run_on_ui_thread(self._apply_native_styles)
+        self._notify_js_mode()
+        self._update_tray_visuals()
 
     def show_foreground(self, _icon=None, _item=None) -> None:
+        if self.mode == "desktop":
+            self.set_mode("widget")
+            return
         if self.window is not None:
             try:
                 self.window.show()
@@ -332,50 +519,67 @@ class WidgetController:
         self._run_on_ui_thread(lambda: w32.bring_to_front(hwnd))
 
     def start_drag(self) -> None:
-        if not self.unlocked:
+        if self.mode != "widget" or not self.unlocked:
             return
         hwnd = self._resolve_hwnd()
         self._run_on_ui_thread(lambda: w32.begin_system_drag(hwnd))
 
     def start_resize(self) -> None:
-        if not self.unlocked:
+        if self.mode != "widget" or not self.unlocked:
             return
         hwnd = self._resolve_hwnd()
         self._run_on_ui_thread(lambda: w32.begin_system_resize(hwnd))
 
     def toggle_unlock(self, _icon=None, _item=None) -> None:
+        if self.mode == "desktop":
+            self.set_mode("widget")
         self.unlocked = not self.unlocked
         hwnd = self._resolve_hwnd()
         if self.unlocked:
             self._run_on_ui_thread(lambda: w32.bring_to_front(hwnd))
         else:
-            rect = w32.get_window_rect(hwnd)
-            if rect:
-                x, y, w, h = rect
-                _save_geometry({"x": x, "y": y, "width": w, "height": h})
+            rect = self._capture_current_screen_rect(hwnd)
+            x, y, w, h = rect
+            _save_window_state({"x": x, "y": y, "width": w, "height": h}, self.mode)
             self._run_on_ui_thread(lambda: w32.send_to_desktop_bottom(hwnd))
 
-        if self.window is not None:
-            try:
-                flag = "true" if self.unlocked else "false"
-                self.window.evaluate_js(
-                    f"window.DCG && window.DCG.setWidgetUnlocked && window.DCG.setWidgetUnlocked({flag});"
-                )
-            except Exception:
-                pass
-        if self.tray is not None:
-            self.tray.update_menu()
+        self._notify_js_mode()
+        self._update_tray_visuals()
 
     def reset_position(self, _icon=None, _item=None) -> None:
         geom = _default_geometry()
-        _save_geometry(geom)
+        self._last_screen_rect = (geom["x"], geom["y"], geom["width"], geom["height"])
+        _save_window_state(geom, self.mode)
         hwnd = self._resolve_hwnd()
-        self._run_on_ui_thread(
-            lambda: w32.set_window_rect(hwnd, geom["x"], geom["y"], geom["width"], geom["height"])
-        )
+        if self.mode == "desktop":
+            self.set_mode("desktop", persist=False)
+        else:
+            self._run_on_ui_thread(
+                lambda: w32.set_window_rect(hwnd, geom["x"], geom["y"], geom["width"], geom["height"])
+            )
 
     def open_setup(self, _icon=None, _item=None) -> None:
         webbrowser.open(f"http://{BACKEND_HOST}:{BACKEND_PORT}/setup")
+
+    def trigger_sync_now(self, _icon=None, _item=None) -> None:
+        def _sync() -> None:
+            url = f"http://{BACKEND_HOST}:{BACKEND_PORT}/api/sync"
+            try:
+                req = urllib.request.Request(url, method="POST")
+                with urllib.request.urlopen(req, timeout=15):
+                    pass
+                self.logger.info("Manual sync triggered from system tray.")
+            except Exception as exc:
+                self.logger.warning("Tray sync request failed: %s", exc)
+            if self.window is not None:
+                try:
+                    self.window.evaluate_js(
+                        "window.DCG && window.DCG.refreshCalendar && window.DCG.refreshCalendar();"
+                    )
+                except Exception:
+                    pass
+
+        threading.Thread(target=_sync, name="dcg-tray-sync", daemon=True).start()
 
     def reload_widget(self, _icon=None, _item=None) -> None:
         if self.window is not None:
@@ -387,10 +591,16 @@ class WidgetController:
     def quit_widget(self, _icon=None, _item=None) -> None:
         self._closing = True
         hwnd = self._resolve_hwnd()
-        rect = w32.get_window_rect(hwnd)
-        if rect:
-            x, y, w, h = rect
-            _save_geometry({"x": x, "y": y, "width": w, "height": h})
+        rect = self._capture_current_screen_rect(hwnd)
+        x, y, w, h = rect
+        _save_window_state({"x": x, "y": y, "width": w, "height": h}, self.mode)
+
+        parent = self._desktop_parent_hwnd
+        self._desktop_parent_hwnd = 0
+        if hwnd:
+            self._run_on_ui_thread(lambda: w32.cleanup_desktop_window(hwnd, parent))
+            time.sleep(0.08)
+
         if self.tray is not None:
             try:
                 self.tray.stop()
@@ -404,23 +614,36 @@ class WidgetController:
 
     def start_tray(self) -> None:
         menu = pystray.Menu(
-            pystray.MenuItem("위젯 앞으로 보기", self.show_foreground),
+            pystray.MenuItem(
+                "일반 위젯 모드로 전환",
+                self.switch_to_widget_mode,
+                default=True,
+                checked=lambda _item: self.mode == "widget",
+            ),
+            pystray.MenuItem(
+                "바탕화면 모드로 전환",
+                self.switch_to_desktop_mode,
+                checked=lambda _item: self.mode == "desktop",
+            ),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem(
                 "이동 / 크기 조절 모드",
                 self.toggle_unlock,
-                checked=lambda _item: self.unlocked,
+                enabled=lambda _item: self.mode == "widget",
+                checked=lambda _item: self.unlocked and self.mode == "widget",
             ),
             pystray.MenuItem("기본 위치로 복원 (중앙 80%)", self.reset_position),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("설정 열기 (/setup)", self.open_setup),
-            pystray.MenuItem("새로고침", self.reload_widget),
+            pystray.MenuItem("설정 열기", self.open_setup),
+            pystray.MenuItem("지금 동기화", self.trigger_sync_now),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("종료", self.quit_widget),
+            pystray.MenuItem("프로그램 종료", self.quit_widget),
         )
+        suffix = "바탕화면 모드" if self.mode == "desktop" else "위젯 모드"
         self.tray = pystray.Icon(
             "DesktopCalendarGlassWidget",
             _create_tray_image(),
-            "Desktop Calendar Glass",
+            f"Desktop Calendar Glass ({suffix})",
             menu,
         )
         threading.Thread(target=self.tray.run, daemon=True).start()
@@ -441,6 +664,9 @@ class WidgetJsApi:
     def set_backdrop(self, mode: str, dark_mode: bool | None = None) -> bool:
         return self._controller.set_backdrop(mode, dark_mode=dark_mode)
 
+    def set_mode(self, mode: str) -> str:
+        return self._controller.set_mode(mode)
+
     def toggle_unlock(self) -> bool:
         self._controller.toggle_unlock()
         return self._controller.unlocked
@@ -455,6 +681,7 @@ class WidgetJsApi:
         return {
             "unlocked": self._controller.unlocked,
             "backdrop": self._controller.backdrop_mode,
+            "mode": self._controller.mode,
         }
 
 
@@ -466,18 +693,18 @@ def main() -> int:
         return 0
 
     _ensure_backend_running(logger)
-    geom = _load_geometry()
-    controller = WidgetController(logger)
+    initial_state = _load_window_state()
+    controller = WidgetController(logger, initial_state)
     js_api = WidgetJsApi(controller)
 
     url = f"http://{BACKEND_HOST}:{BACKEND_PORT}/?widget=1"
     window = webview.create_window(
         title=WIDGET_TITLE,
         url=url,
-        x=geom["x"],
-        y=geom["y"],
-        width=geom["width"],
-        height=geom["height"],
+        x=int(initial_state["x"]),
+        y=int(initial_state["y"]),
+        width=int(initial_state["width"]),
+        height=int(initial_state["height"]),
         frameless=True,
         transparent=True,
         on_top=False,

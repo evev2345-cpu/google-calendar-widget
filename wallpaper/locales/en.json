@@ -47,6 +47,7 @@
   "btn_unlock_off": "Lock Position",
   "btn_reset_pos": "Reset 80% Center",
   "btn_open_setup": "Google Account Setup",
+  "btn_desktop_mode": "Switch to Desktop Mode",
 
   "bg_mode": "Background Mode",
   "bg_mode_default": "Default Abstract",

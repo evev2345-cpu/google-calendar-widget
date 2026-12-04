@@ -140,6 +140,16 @@
       });
     }
 
+    var btnDesktopMode = document.getElementById("btn-enter-desktop-mode");
+    if (btnDesktopMode) {
+      btnDesktopMode.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.set_mode) {
+          global.pywebview.api.set_mode("desktop");
+        }
+      });
+    }
+
     global.addEventListener("keydown", function (e) {
       if (e.key === "Escape") {
         DCG.renderer.closeDayPopover();
@@ -179,6 +189,24 @@
     if (DCG.appearance && DCG.appearance.setWidgetUnlockedState) {
       DCG.appearance.setWidgetUnlockedState(unlocked);
     }
+  };
+
+  DCG.setWidgetMode = function (mode) {
+    var isDesktop = String(mode || "").toLowerCase() === "desktop";
+    document.documentElement.classList.toggle("is-desktop-mode", isDesktop);
+    if (isDesktop) {
+      document.documentElement.classList.remove("is-widget-unlocked");
+      if (DCG.renderer && DCG.renderer.closeDayPopover) {
+        DCG.renderer.closeDayPopover();
+      }
+      if (DCG.appearance && DCG.appearance.closeDrawer) {
+        DCG.appearance.closeDrawer(true);
+      }
+    }
+  };
+
+  DCG.refreshCalendar = function () {
+    loadViewMonth();
   };
 
   // Wallpaper Engine User Properties & Lifecycle Integration

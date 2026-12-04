@@ -968,6 +968,21 @@ html.is-widget-mode .widget-only-field {
   display: flex !important;
 }
 
+html.is-desktop-mode #btn-enter-desktop-mode,
+html.is-desktop-mode #widget-resize-grip {
+  display: none !important;
+}
+
+html.is-desktop-mode .day-cell,
+html.is-desktop-mode .glass-btn,
+html.is-desktop-mode .event-more-badge {
+  cursor: default !important;
+}
+
+html.is-desktop-mode .day-cell:hover {
+  background: transparent;
+}
+
 .drawer-btn-row {
   display: flex;
   flex-wrap: wrap;

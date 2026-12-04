@@ -46,6 +46,7 @@
     dom.glassBlur = document.getElementById("ui-glass-blur");
     dom.glassSheen = document.getElementById("ui-glass-sheen");
     dom.glassTone = document.getElementById("ui-glass-tone");
+    dom.btnDesktopMode = document.getElementById("btn-ui-desktop-mode");
     dom.btnToggleUnlock = document.getElementById("btn-ui-toggle-unlock");
     dom.btnResetPos = document.getElementById("btn-ui-reset-pos");
     dom.btnOpenSetup = document.getElementById("btn-ui-open-setup");
@@ -346,6 +347,15 @@
       }
     }
 
+    if (dom.btnDesktopMode) {
+      dom.btnDesktopMode.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeDrawer(false);
+        if (global.pywebview && global.pywebview.api && global.pywebview.api.set_mode) {
+          global.pywebview.api.set_mode("desktop");
+        }
+      });
+    }
     if (dom.btnToggleUnlock) {
       dom.btnToggleUnlock.addEventListener("click", function (e) {
         e.stopPropagation();

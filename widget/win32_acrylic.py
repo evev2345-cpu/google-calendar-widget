@@ -7,9 +7,15 @@ from ctypes import wintypes
 import sys
 
 # Window style constants
+GWL_STYLE = -16
 GWL_EXSTYLE = -20
+WS_POPUP = 0x80000000
+WS_CHILD = 0x40000000
+WS_VISIBLE = 0x10000000
+WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_APPWINDOW = 0x00040000
+WS_EX_NOACTIVATE = 0x08000000
 
 # SetWindowPos constants
 HWND_BOTTOM = 1
@@ -19,6 +25,17 @@ SWP_NOMOVE = 0x0002
 SWP_NOZORDER = 0x0004
 SWP_NOACTIVATE = 0x0010
 SWP_FRAMECHANGED = 0x0020
+SWP_SHOWWINDOW = 0x0040
+
+# Virtual screen metrics (multi-monitor)
+SM_XVIRTUALSCREEN = 76
+SM_YVIRTUALSCREEN = 77
+SM_CXVIRTUALSCREEN = 78
+SM_CYVIRTUALSCREEN = 79
+
+# Progman WorkerW spawn message
+WM_SPAWN_WORKERW = 0x052C
+SMTO_NORMAL = 0x0000
 
 # Drag / resize message constants
 WM_NCLBUTTONDOWN = 0x00A1
@@ -237,3 +254,213 @@ def begin_system_resize(hwnd: int) -> None:
     user32 = _user32()
     user32.ReleaseCapture()
     user32.SendMessageW(wintypes.HWND(hwnd), WM_NCLBUTTONDOWN, HTBOTTOMRIGHT, 0)
+
+
+def is_window_valid(hwnd: int) -> bool:
+    if sys.platform != "win32" or not hwnd:
+        return False
+    return bool(_user32().IsWindow(wintypes.HWND(hwnd)))
+
+
+def get_parent_hwnd(hwnd: int) -> int:
+    if sys.platform != "win32" or not hwnd:
+        return 0
+    return int(_user32().GetParent(wintypes.HWND(hwnd)) or 0)
+
+
+def get_virtual_screen_rect() -> tuple[int, int, int, int]:
+    """Return (left, top, width, height) of the entire virtual multi-monitor desktop."""
+    if sys.platform != "win32":
+        return 0, 0, 1920, 1080
+    user32 = _user32()
+    x = int(user32.GetSystemMetrics(SM_XVIRTUALSCREEN))
+    y = int(user32.GetSystemMetrics(SM_YVIRTUALSCREEN))
+    w = int(user32.GetSystemMetrics(SM_CXVIRTUALSCREEN)) or 1920
+    h = int(user32.GetSystemMetrics(SM_CYVIRTUALSCREEN)) or 1080
+    return x, y, w, h
+
+
+def find_desktop_workerw() -> tuple[int, str]:
+    """Locate the WorkerW surface behind desktop icons (SHELLDLL_DefView).
+
+    Supports both:
+    - Windows 11 24H2 / 26100+ raised desktop (WorkerW is a child of Progman behind SHELLDLL_DefView)
+    - Windows 10 & Windows 11 <= 23H2 classic desktop (sibling top-level WorkerW behind SHELLDLL_DefView)
+    Also remains compatible with Wallpaper Engine, which renders inside the same WorkerW layer.
+    """
+    if sys.platform != "win32":
+        return 0, "non_win32"
+
+    user32 = _user32()
+    progman = int(user32.FindWindowW("Progman", None) or 0)
+    if not progman:
+        return 0, "no_progman"
+
+    # Trigger WorkerW creation (idempotent if already spawned by Windows or Wallpaper Engine)
+    result = ctypes.c_void_p(0)
+    user32.SendMessageTimeoutW(
+        wintypes.HWND(progman),
+        WM_SPAWN_WORKERW,
+        wintypes.WPARAM(0xD),
+        wintypes.LPARAM(0x1),
+        SMTO_NORMAL,
+        1000,
+        ctypes.byref(result),
+    )
+
+    # 1. Check Windows 11 24H2+ raised desktop layout (SHELLDLL_DefView + WorkerW both under Progman)
+    defview_in_progman = int(
+        user32.FindWindowExW(wintypes.HWND(progman), wintypes.HWND(0), "SHELLDLL_DefView", None) or 0
+    )
+    if defview_in_progman:
+        worker_child = int(
+            user32.FindWindowExW(
+                wintypes.HWND(progman), wintypes.HWND(defview_in_progman), "WorkerW", None
+            )
+            or 0
+        )
+        if not worker_child:
+            worker_child = int(
+                user32.FindWindowExW(wintypes.HWND(progman), wintypes.HWND(0), "WorkerW", None) or 0
+            )
+        if worker_child:
+            return worker_child, "win11_raised_workerw"
+
+    # 2. Classic Windows 10 / Windows 11 <= 23H2 layout (top-level WorkerW sibling behind SHELLDLL_DefView)
+    found_workerw = [0]
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def _enum_cb(top_hwnd: int, _lparam: int) -> bool:
+        defview = user32.FindWindowExW(wintypes.HWND(top_hwnd), wintypes.HWND(0), "SHELLDLL_DefView", None)
+        if defview:
+            sibling = user32.FindWindowExW(wintypes.HWND(0), wintypes.HWND(top_hwnd), "WorkerW", None)
+            if sibling:
+                found_workerw[0] = int(sibling)
+                return False
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(_enum_cb), 0)
+    if found_workerw[0]:
+        return found_workerw[0], "classic_sibling_workerw"
+
+    # 3. Fallback: Progman itself if SHELLDLL_DefView was moved to a top-level WorkerW
+    if not defview_in_progman:
+        return progman, "progman_fallback"
+
+    return 0, "workerw_not_found"
+
+
+def attach_to_desktop_mode(
+    hwnd: int,
+    screen_rect: tuple[int, int, int, int],
+    *,
+    backdrop_mode: str = "clear",
+    dark_mode: bool = True,
+) -> tuple[bool, int, str]:
+    """Embed widget behind desktop icons in view-only click-through mode.
+
+    Returns (embedded_in_workerw, parent_hwnd, layout_tag).
+    Preserves exact screen coordinates across multi-monitor / negative-offset setups.
+    """
+    if sys.platform != "win32" or not hwnd:
+        return False, 0, "invalid_hwnd"
+
+    user32 = _user32()
+    h = wintypes.HWND(hwnd)
+    x, y, w, h_px = (int(screen_rect[0]), int(screen_rect[1]), int(screen_rect[2]), int(screen_rect[3]))
+
+    workerw, layout = find_desktop_workerw()
+
+    # Apply click-through + non-activating + toolwindow extended styles
+    ex_style = user32.GetWindowLongW(h, GWL_EXSTYLE)
+    new_ex = (ex_style | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW
+    user32.SetWindowLongW(h, GWL_EXSTYLE, new_ex)
+
+    if workerw and is_window_valid(workerw):
+        # Convert screen (x, y) to WorkerW client coordinates for multi-monitor accuracy
+        pt = wintypes.POINT(x, y)
+        user32.ScreenToClient(wintypes.HWND(workerw), ctypes.byref(pt))
+
+        style = user32.GetWindowLongW(h, GWL_STYLE)
+        new_style = (style & ~WS_POPUP) | WS_CHILD | WS_VISIBLE
+        user32.SetWindowLongW(h, GWL_STYLE, new_style)
+
+        prev = user32.SetParent(h, wintypes.HWND(workerw))
+        if prev or get_parent_hwnd(hwnd) == workerw:
+            # Place at HWND_TOP *within* WorkerW so we render above Wallpaper Engine / wallpaper,
+            # while WorkerW itself remains strictly behind SHELLDLL_DefView (desktop icons).
+            user32.SetWindowPos(
+                h,
+                wintypes.HWND(HWND_TOP),
+                int(pt.x),
+                int(pt.y),
+                w,
+                h_px,
+                SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
+            )
+            apply_windows11_acrylic(hwnd, backdrop_mode=backdrop_mode, dark_mode=dark_mode)
+            return True, workerw, layout
+
+    # Graceful fallback if WorkerW could not be acquired (e.g. non-interactive or custom shell)
+    user32.SetWindowPos(
+        h,
+        wintypes.HWND(HWND_BOTTOM),
+        x,
+        y,
+        w,
+        h_px,
+        SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW,
+    )
+    apply_windows11_acrylic(hwnd, backdrop_mode=backdrop_mode, dark_mode=dark_mode)
+    return False, 0, f"fallback_bottom:{layout}"
+
+
+def detach_from_desktop_mode(
+    hwnd: int,
+    screen_rect: tuple[int, int, int, int],
+    *,
+    prev_parent: int = 0,
+    backdrop_mode: str = "clear",
+    dark_mode: bool = True,
+    bring_front: bool = True,
+) -> None:
+    """Restore widget from Desktop Mode back to interactive floating Widget Mode."""
+    if sys.platform != "win32" or not hwnd:
+        return
+
+    user32 = _user32()
+    h = wintypes.HWND(hwnd)
+    x, y, w, h_px = (int(screen_rect[0]), int(screen_rect[1]), int(screen_rect[2]), int(screen_rect[3]))
+
+    if get_parent_hwnd(hwnd) != 0:
+        user32.SetParent(h, wintypes.HWND(0))
+
+    style = user32.GetWindowLongW(h, GWL_STYLE)
+    new_style = (style & ~WS_CHILD) | WS_POPUP | WS_VISIBLE
+    user32.SetWindowLongW(h, GWL_STYLE, new_style)
+
+    ex_style = user32.GetWindowLongW(h, GWL_EXSTYLE)
+    new_ex = (ex_style | WS_EX_TOOLWINDOW) & ~(WS_EX_APPWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)
+    user32.SetWindowLongW(h, GWL_EXSTYLE, new_ex)
+
+    z_target = HWND_TOP if bring_front else HWND_BOTTOM
+    flags = SWP_FRAMECHANGED | SWP_SHOWWINDOW
+    if not bring_front:
+        flags |= SWP_NOACTIVATE
+
+    user32.SetWindowPos(h, wintypes.HWND(z_target), x, y, w, h_px, flags)
+    apply_windows11_acrylic(hwnd, backdrop_mode=backdrop_mode, dark_mode=dark_mode)
+
+    if prev_parent and is_window_valid(prev_parent):
+        user32.InvalidateRect(wintypes.HWND(prev_parent), None, True)
+
+
+def cleanup_desktop_window(hwnd: int, prev_parent: int = 0) -> None:
+    """Safely detach from WorkerW and repaint desktop before widget shutdown."""
+    if sys.platform != "win32":
+        return
+    user32 = _user32()
+    if hwnd and is_window_valid(hwnd) and get_parent_hwnd(hwnd) != 0:
+        user32.SetParent(wintypes.HWND(hwnd), wintypes.HWND(0))
+    if prev_parent and is_window_valid(prev_parent):
+        user32.InvalidateRect(wintypes.HWND(prev_parent), None, True)
