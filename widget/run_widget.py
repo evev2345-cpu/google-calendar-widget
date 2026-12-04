@@ -678,16 +678,10 @@ class WidgetController:
     def start_tray(self) -> None:
         menu = pystray.Menu(
             pystray.MenuItem(
-                lambda _item: "달력 앞으로 열기" if self.mode == "desktop" else "바탕화면으로 고정",
-                self.toggle_desktop_pin,
-                default=True,
-            ),
-            pystray.MenuItem(
                 "위치 · 크기 조절",
                 self.toggle_unlock,
                 checked=lambda _item: self.unlocked and self.mode == "widget",
             ),
-            pystray.MenuItem("기본 위치로 복원 (중앙 80%)", self.reset_position),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Google 연결 설정", self.open_setup),
             pystray.MenuItem("지금 동기화", self.trigger_sync_now),
