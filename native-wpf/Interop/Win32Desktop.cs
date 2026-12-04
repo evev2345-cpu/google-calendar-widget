@@ -53,6 +53,26 @@ public static class Win32Desktop
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct MARGINS { public int Left; public int Right; public int Top; public int Bottom; }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    public static void EnableDwmGlassTransparency(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+        DwmExtendFrameIntoClientArea(hwnd, ref margins);
+        int corner = 2; // DWMWCP_ROUND
+        DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));
+        int noneBackdrop = 1; // DWMSBT_NONE (prevents Win11 unfocused gray fallback)
+        DwmSetWindowAttribute(hwnd, 38, ref noneBackdrop, sizeof(int));
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct MSLLHOOKSTRUCT
     {
         public POINT pt;

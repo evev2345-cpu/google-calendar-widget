@@ -94,7 +94,12 @@ public partial class MainWindow : Window
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
         _hwnd = new WindowInteropHelper(this).Handle;
+        var src = HwndSource.FromHwnd(_hwnd);
+        if (src?.CompositionTarget != null)
+            src.CompositionTarget.BackgroundColor = Colors.Transparent;
+
         Win32Desktop.ApplyToolWindowStyle(_hwnd);
+        Win32Desktop.EnableDwmGlassTransparency(_hwnd);
         _lastVirtualRect = Win32Desktop.GetVirtualScreenRect();
     }
 
@@ -214,6 +219,7 @@ public partial class MainWindow : Window
 
         _isDesktopMode = true;
         var (_, parent, _) = Win32Desktop.AttachToDesktopMode(_hwnd, _lastScreenRect);
+        Win32Desktop.EnableDwmGlassTransparency(_hwnd);
         _desktopParent = parent;
         _lastVirtualRect = Win32Desktop.GetVirtualScreenRect();
         _clickWatcher.Start();
@@ -227,6 +233,7 @@ public partial class MainWindow : Window
         var prev = _desktopParent;
         _desktopParent = IntPtr.Zero;
         Win32Desktop.DetachFromDesktopMode(_hwnd, _lastScreenRect, prev);
+        Win32Desktop.EnableDwmGlassTransparency(_hwnd);
         Activate();
         if (openSettings) OpenDrawer();
     }
