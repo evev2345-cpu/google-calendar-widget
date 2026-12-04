@@ -18,12 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\wallpaper\locales\ko.json">
-      <Link>locales\ko.json</Link>
+    <Content Include="locales\ko.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="..\wallpaper\locales\en.json">
-      <Link>locales\en.json</Link>
+    <Content Include="locales\en.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="..\docs\icon.ico">

@@ -1,118 +1,116 @@
 <p align="center">
-  <img src="docs/icon-120.png" width="96" height="96" alt="Desktop Calendar Glass Logo" />
+  <img src="docs/icon-120.png" alt="Desktop Calendar Glass Icon" width="84" />
 </p>
 
 <h1 align="center">Desktop Calendar Glass</h1>
 
 <p align="center">
-  A local-only transparent glass monthly <strong>Google Calendar desktop widget</strong> for Windows
+  <strong>A pure native Windows Liquid Glass monthly Google Calendar desktop widget.</strong><br/>
+  Zero Python · Zero WebView2 · Single native C# WPF process (~95 MB RAM, 0% idle CPU)
 </p>
 
 <p align="center">
-  <strong>English</strong> | <a href="README.ko.md">한국어</a>
-</p>
-
-<p align="center">
-  <a href="https://evev2345-cpu.github.io/google-calendar-widget/">Website</a> ·
-  <a href="https://evev2345-cpu.github.io/google-calendar-widget/privacy.html">Privacy Policy</a> ·
-  <a href="https://evev2345-cpu.github.io/google-calendar-widget/terms.html">Terms of Service</a> ·
-  <a href="docs/GOOGLE_OAUTH_SETUP.md">OAuth Setup Guide</a>
+  <a href="https://github.com/evev2345-cpu/google-calendar-widget/releases/latest/download/DesktopCalendarGlass-Windows.zip"><strong>Download v2.0.0 (Windows x64)</strong></a> ·
+  <a href="https://evev2345-cpu.github.io/google-calendar-widget/"><strong>Website</strong></a> ·
+  <a href="README.ko.md"><strong>한국어 문서</strong></a> ·
+  <a href="https://evev2345-cpu.github.io/google-calendar-widget/privacy.html">Privacy Policy</a>
 </p>
 
 ---
 
-## Screenshots
+## Preview
 
-| Full-Size Calendar | Compact Widget | Settings Panel |
-| :---: | :---: | :---: |
-| ![Full Size](docs/assets/preview-full.png) | ![Compact Widget](docs/assets/preview-compact.png) | ![Settings Panel](docs/assets/preview-settings.png) |
+<p align="center">
+  <img src="docs/assets/preview-full.png" alt="Desktop Calendar Glass Preview" width="880" />
+</p>
 
 ---
 
-## Features
+## What's New in v2.0
 
-- **Transparent Windows Desktop Widget (Clear Glass)**
-  - Floats cleanly at desktop level (`pywebview` + `pystray` + Win32) on top of your existing wallpaper or live Wallpaper Engine scenes.
-  - Customize **glass opacity**, **specular sheen**, **dark/light text tone**, **window move/resize lock**, and **80% centered reset** in real time.
-- **Multi-Account Google Calendar Sync**
-  - Connect multiple Google accounts (personal, school, work) and merge selected calendars into a single monthly view.
-  - Automatic 5-minute background sync, manual refresh, multi-line event title wrapping, day detail popover, and dynamic `+N` overflow badges.
-- **Independent Text Size Controls (CSS Variables, No Browser `zoom`)**
-  - Adjust **Overall UI Text Size (`75%–150%`)** and **Event Title & Time Size (`75%–150%`)** independently.
-  - Window resizing and text scaling operate independently by default, with an optional **Auto-scale with widget size** toggle.
-- **Korean / English Internationalization (i18n)**
-  - Switch between **Auto (System)**, **한국어**, and **English** live without reloading the page.
-  - Uses `Intl.DateTimeFormat` for locale-native month headers, weekdays, dates, and clocks while keeping original Google Calendar event titles untouched.
-- **100% Local-Only & Offline-Resilient**
-  - The FastAPI companion backend binds strictly to `127.0.0.1:18420` — no external developer servers, analytics, or telemetry.
-  - OAuth tokens are encrypted locally via Windows DPAPI (`CryptProtectData`), backed by a two-tier SQLite (WAL) + `localStorage` offline cache.
+Desktop Calendar Glass v2.0 is a complete rewrite in **pure native C# WPF (.NET 8)**:
+
+| Metric | v1.0 (Python + WebView2) | v2.0 (Pure Native C# WPF) |
+| --- | --- | --- |
+| Processes | ~10 processes | **1 process** |
+| Private RAM | ~392 MB | **~95 MB (-75%)** |
+| Idle CPU | ~0.5–1% | **0.0%** |
+| Prerequisites | Python + WebView2 | **None (self-contained `.exe`)** |
+
+---
+
+## Key Features
+
+- **Liquid Glass Design (Dark & Light Themes)**: Crystal-clear DWM glass transparency, customizable glass opacity & specular sheen, 16px rounded corners, segmented navigation capsule, and a subtle readability veil for bright wallpapers.
+- **Wallpaper Engine & Rainmeter Compatible**: Sits cleanly above animated wallpapers and strictly below all regular application windows (`HWND_BOTTOM`), passing clicks through to desktop icons (`SysListView32` hit-test protection).
+- **1-Click Event Management**: Click any date cell to open the day popover, add new events (`+ Add Event`, all-day or timed), or delete events directly in Google Calendar.
+- **Automatic Return to Desktop**: Clicking empty desktop space or switching to another app automatically closes the interactive overlay and returns to the clean calendar view.
+- **8-Direction Move & Resize**: Unlock from Settings (`⚙`) or the system tray to drag from the header and resize smoothly from any edge or corner.
+- **Independent Typography Scaling & i18n**: Adjust UI text size and Event text size independently (`75%–150%`) with optional auto-scale by window width, plus live Korean / English switching.
+- **Multi-Account Google OAuth 2.0 PKCE + DPAPI**: Connect multiple Google accounts with local OAuth PKCE (`127.0.0.1:18420`), Windows DPAPI encrypted token storage (`data/tokens_v2.dpapi`), and offline calendar caching.
+
+---
+
+## Quick Start (Download Release)
+
+1. Download and extract **[DesktopCalendarGlass-Windows.zip](https://github.com/evev2345-cpu/google-calendar-widget/releases/latest/download/DesktopCalendarGlass-Windows.zip)**.
+2. Place your Google Cloud OAuth Desktop client JSON at `data\client_secret.json` (see [docs/GOOGLE_OAUTH_SETUP.md](docs/GOOGLE_OAUTH_SETUP.md)).
+3. Run **`DesktopCalendarGlass.exe`**.
+4. Click the bottom-right Settings button (`⚙`) → **`+ Add Google Account`** to sign in.
+
+---
+
+## Build from Source
+
+Requires **.NET 8 SDK** on Windows 10/11:
+
+```powershell
+# Build Release
+dotnet build native-wpf\DesktopCalendarGlass.csproj -c Release
+
+# Run
+.\native-wpf\bin\Release\net8.0-windows\DesktopCalendarGlass.exe
+
+# Package self-contained single-file release zip
+.\scripts\build-release.ps1
+```
+
+### Windows Auto-Start
+
+```powershell
+# Register Windows logon auto-start (Task Scheduler)
+.\scripts\install-widget-autostart.ps1
+
+# Remove auto-start
+.\scripts\uninstall-widget-autostart.ps1
+```
 
 ---
 
 ## Project Structure
 
 ```text
-google-calendar-widget/
-├── wallpaper/              # Widget & Wallpaper Engine frontend (HTML/CSS/JS)
-│   ├── css/                # Design tokens (tokens.css) & responsive glass layout (calendar.css)
-│   ├── js/                 # Calendar engine, renderer, settings drawer, i18n engine
-│   └── locales/            # Translation bundles (ko.json, en.json)
-├── widget/                 # Windows transparent desktop widget wrapper (pywebview + pystray + Win32)
-├── backend/                # Python FastAPI local backend (127.0.0.1 only, multi-account OAuth/SQLite)
-├── scripts/                # Launchers & Windows startup registration scripts
-├── docs/                   # GitHub Pages site, Privacy Policy, Terms, setup guides
-├── tests/                  # Automated pytest suite (security, cache, normalizer, sync, appearance API)
-└── .gitignore              # Excludes secrets (.env, client_secret.json, token.dpapi, db, logs)
+├── native-wpf/
+│   ├── App.xaml / App.xaml.cs          # App lifecycle, tray icon, global mouse hook, overlay manager
+│   ├── MainWindow.xaml / .xaml.cs      # Liquid Glass calendar UI, popovers, settings, 8-way resize
+│   ├── Interop/Win32Desktop.cs         # Win32 DWM transparency, HWND_BOTTOM pinning, icon hit-test
+│   ├── Services/
+│   │   ├── GoogleAuthService.cs        # OAuth 2.0 PKCE + Windows DPAPI encrypted token store
+│   │   ├── GoogleCalendarService.cs    # Multi-account sync, create/delete events, offline cache
+│   │   └── I18nService.cs              # Korean / English localization loader
+│   ├── Models/AppModels.cs             # Settings, geometry, calendar & event models
+│   └── locales/                        # ko.json, en.json
+├── scripts/
+│   ├── build-release.ps1               # Self-contained single-file release packager
+│   ├── install-widget-autostart.ps1    # Windows logon auto-start installer
+│   └── uninstall-widget-autostart.ps1  # Auto-start remover
+└── docs/                               # GitHub Pages landing site, Privacy Policy, OAuth guide
 ```
 
 ---
 
-## Quick Start
+## Privacy & Security
 
-### 1. Clone & Install Dependencies
-```powershell
-git clone https://github.com/evev2345-cpu/google-calendar-widget.git
-cd google-calendar-widget
-python -m venv .venv
-.\.venv\Scripts\pip.exe install -r backend\requirements.txt
-.\.venv\Scripts\pip.exe install -r widget\requirements.txt
-```
-
-### 2. Configure Google OAuth & Connect Accounts
-1. Follow [`docs/GOOGLE_OAUTH_SETUP.md`](docs/GOOGLE_OAUTH_SETUP.md) to create a Desktop App OAuth client and place the JSON file at `data/client_secret.json`.
-2. Start the local backend:
-   ```bat
-   scripts\start-backend.bat
-   ```
-3. Open **`http://127.0.0.1:18420/setup`** in your browser, click **+ Add Google Account**, and select the calendars you want to display.
-
-### 3. Launch Desktop Widget & Autostart
-- **Manual launch**: `scripts\start-widget.bat` (or windowless: `scripts\run-widget-hidden.vbs`)
-- **Register Windows boot autostart** (backend + widget):
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1 -StartNow
-  powershell -ExecutionPolicy Bypass -File .\scripts\install-widget-autostart.ps1 -StartNow
-  ```
-- **Remove autostart**:
-  ```powershell
-  powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-autostart.ps1
-  powershell -ExecutionPolicy Bypass -File .\scripts\uninstall-widget-autostart.ps1
-  ```
-- **Controls**: Click the bottom-right `⚙` button or right-click the system tray icon to unlock drag/resize, adjust language/text size/glass texture, or open `/setup`.
-- *(Optional)* Also works directly as a Wallpaper Engine Web Wallpaper: [`docs/WALLPAPER_ENGINE_SETUP.md`](docs/WALLPAPER_ENGINE_SETUP.md)
-
----
-
-## Security Design
-
-- The backend refuses to bind to any non-loopback host (`127.0.0.1` only).
-- Requests only the read-only scope: `https://www.googleapis.com/auth/calendar.readonly`.
-- OAuth tokens are encrypted at rest with Windows DPAPI in `data/token.dpapi` and are never exposed to the frontend or API responses.
-
----
-
-## Running Tests
-
-```powershell
-.\.venv\Scripts\pytest.exe -v
-```
+- All OAuth tokens are encrypted locally with **Windows DPAPI** (`CurrentUser` scope) and stored only on your PC (`data/tokens_v2.dpapi`).
+- The app communicates **only** with official Google APIs (`accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com`). No third-party backend or telemetry.
+- See [Privacy Policy](https://evev2345-cpu.github.io/google-calendar-widget/privacy.html) and [Terms of Service](https://evev2345-cpu.github.io/google-calendar-widget/terms.html).
