@@ -89,7 +89,7 @@ def test_create_and_delete_event_endpoints(tmp_path: Path) -> None:
         log_dir=tmp_path / "logs",
         client_secret_path=tmp_path / "data" / "client_secret.json",
     )
-    app = create_app(settings)
+    app = create_app(settings=settings)
 
     class _FakeClient:
         def __init__(self, _creds):
