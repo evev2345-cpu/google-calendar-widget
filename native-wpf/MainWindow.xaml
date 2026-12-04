@@ -597,7 +597,11 @@
                             </Grid.RowDefinitions>
 
                             <UniformGrid x:Name="WeekdayRow" Grid.Row="0" Columns="7" Rows="1" />
-                            <UniformGrid x:Name="CalendarGrid" Grid.Row="1" Columns="7" Rows="5" />
+                            <UniformGrid x:Name="CalendarGrid" Grid.Row="1" Columns="7" Rows="5">
+                                <UniformGrid.RenderTransform>
+                                    <TranslateTransform x:Name="CalendarGridTranslate" />
+                                </UniformGrid.RenderTransform>
+                            </UniformGrid>
                         </Grid>
                     </Border>
 
@@ -677,7 +681,14 @@
                             Padding="18"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5"
                             MouseLeftButtonDown="SwallowClick">
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="PopoverScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="PopoverTranslate" Y="0" />
+                            </TransformGroup>
+                        </Border.RenderTransform>
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -708,6 +719,9 @@
                                     CornerRadius="12"
                                     Padding="12"
                                     Margin="0,0,0,10">
+                                <Border.RenderTransform>
+                                    <TranslateTransform x:Name="AddFormTranslate" Y="0" />
+                                </Border.RenderTransform>
                                 <StackPanel>
                                     <TextBox x:Name="TxtEventTitle"
                                              Tag="일정 제목을 입력하세요"
@@ -751,7 +765,8 @@
 
                 <!-- Settings & Accounts Drawer Overlay -->
                 <Grid x:Name="DrawerBackdrop" Background="#55000000" Visibility="Collapsed" MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown">
-                    <Border MaxWidth="420"
+                    <Border x:Name="DrawerCard"
+                            MaxWidth="420"
                             Margin="14"
                             CornerRadius="18"
                             Background="{DynamicResource OverlayBgBrush}"
@@ -761,6 +776,9 @@
                             HorizontalAlignment="Right"
                             VerticalAlignment="Stretch"
                             MouseLeftButtonDown="SwallowClick">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="DrawerTranslate" X="0" />
+                        </Border.RenderTransform>
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />

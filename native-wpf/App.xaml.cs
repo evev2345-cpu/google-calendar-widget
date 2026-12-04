@@ -172,11 +172,16 @@ public partial class App : System.Windows.Application
 
         var overlay = new MainWindow(this, isInteractiveOverlay: true, openSettingsOnLoad: openSettings, startUnlocked: startUnlocked, openDateOnLoad: openDate);
         InteractiveWindow = overlay;
+        overlay.ContentRendered += (_, _) =>
+        {
+            if (ReferenceEquals(InteractiveWindow, overlay))
+                DesktopWindow?.Hide();
+        };
         overlay.Closed += (_, _) =>
         {
             if (ReferenceEquals(InteractiveWindow, overlay))
                 InteractiveWindow = null;
-            DesktopWindow?.RefreshFromSharedState();
+            SetDesktopVisible(true);
         };
         overlay.Show();
         overlay.Activate();
@@ -201,12 +206,13 @@ public partial class App : System.Windows.Application
     {
         var overlay = InteractiveWindow;
         InteractiveWindow = null;
+        // Show DesktopWindow FIRST so there is zero blink when closing InteractiveWindow
+        SetDesktopVisible(true);
         if (overlay != null)
         {
             try { overlay.Close(); }
             catch { }
         }
-        SetDesktopVisible(true);
     }
 
     public void NotifyDesktopStateChanged()

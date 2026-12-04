@@ -8,6 +8,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -57,6 +58,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _syncTimer;
     private readonly DispatcherTimer _watchdogTimer;
+    private CancellationTokenSource? _monthSyncCts;
 
     public MainWindow(App app, bool isInteractiveOverlay = false, bool openSettingsOnLoad = false, bool startUnlocked = false, DateTime? openDateOnLoad = null)
     {
@@ -1043,6 +1045,63 @@ public partial class MainWindow : Window
             }
         }
         PopoverBackdrop.Visibility = Visibility.Visible;
+        AnimatePopoverOpen();
+    }
+
+    private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
+
+    private void AnimatePopoverOpen()
+    {
+        var durFast = TimeSpan.FromMilliseconds(160);
+        var durCard = TimeSpan.FromMilliseconds(220);
+
+        PopoverBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, durFast) { EasingFunction = EaseOut });
+        DayPopoverCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, durCard) { EasingFunction = EaseOut });
+        PopoverScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.93, 1.0, durCard) { EasingFunction = EaseOut });
+        PopoverScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.93, 1.0, durCard) { EasingFunction = EaseOut });
+        PopoverTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, durCard) { EasingFunction = EaseOut });
+    }
+
+    private void AnimateDrawerOpen()
+    {
+        var durBg = TimeSpan.FromMilliseconds(160);
+        var durSlide = TimeSpan.FromMilliseconds(240);
+
+        DrawerBackdrop.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, durBg) { EasingFunction = EaseOut });
+        DrawerCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, durSlide) { EasingFunction = EaseOut });
+        DrawerTranslate.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(42, 0, durSlide) { EasingFunction = EaseOut });
+    }
+
+    private void AnimateMonthSlide(int direction)
+    {
+        var dur = TimeSpan.FromMilliseconds(160);
+        // Cache CalendarGrid as a single GPU texture during the 160ms slide so 42 cells don't re-shade every frame
+        CalendarGrid.CacheMode = new BitmapCache();
+        var fade = new DoubleAnimation(0.55, 1.0, dur) { EasingFunction = EaseOut };
+        var slide = new DoubleAnimation(direction * 18, 0, dur) { EasingFunction = EaseOut };
+        slide.Completed += (_, _) => CalendarGrid.CacheMode = null;
+        CalendarGrid.BeginAnimation(OpacityProperty, fade);
+        CalendarGridTranslate.BeginAnimation(TranslateTransform.XProperty, slide);
+    }
+
+    private void ScheduleDebouncedMonthSync()
+    {
+        _monthSyncCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _monthSyncCts = cts;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(450, cts.Token);
+                await Dispatcher.InvokeAsync(async () =>
+                {
+                    if (!cts.IsCancellationRequested && !_closing)
+                        await SyncNowAsync();
+                });
+            }
+            catch (TaskCanceledException) { }
+        });
     }
 
     private async Task DeleteEventFromPopoverAsync(CalendarEvent evt)
@@ -1077,6 +1136,7 @@ public partial class MainWindow : Window
         DrawerStatusText.Text = "";
         _updatingControls = false;
         DrawerBackdrop.Visibility = Visibility.Visible;
+        AnimateDrawerOpen();
     }
 
     private void RenderAccountsAndCalendarsInDrawer()
@@ -1282,28 +1342,31 @@ public partial class MainWindow : Window
 
     private void BtnLockDone_Click(object sender, RoutedEventArgs e) => SetUnlocked(false);
 
-    private async void BtnPrevMonth_Click(object sender, RoutedEventArgs e)
+    private void BtnPrevMonth_Click(object sender, RoutedEventArgs e)
     {
         var d = new DateTime(_viewYear, _viewMonth, 1).AddMonths(-1);
         _viewYear = d.Year; _viewMonth = d.Month;
         RenderCalendar();
-        await SyncNowAsync();
+        AnimateMonthSlide(-1);
+        ScheduleDebouncedMonthSync();
     }
 
-    private async void BtnNextMonth_Click(object sender, RoutedEventArgs e)
+    private void BtnNextMonth_Click(object sender, RoutedEventArgs e)
     {
         var d = new DateTime(_viewYear, _viewMonth, 1).AddMonths(1);
         _viewYear = d.Year; _viewMonth = d.Month;
         RenderCalendar();
-        await SyncNowAsync();
+        AnimateMonthSlide(1);
+        ScheduleDebouncedMonthSync();
     }
 
-    private async void BtnToday_Click(object sender, RoutedEventArgs e)
+    private void BtnToday_Click(object sender, RoutedEventArgs e)
     {
         var now = DateTime.Now;
         _viewYear = now.Year; _viewMonth = now.Month;
         RenderCalendar();
-        await SyncNowAsync();
+        AnimateMonthSlide(0);
+        ScheduleDebouncedMonthSync();
     }
 
     private async void BtnSync_Click(object sender, RoutedEventArgs e) => await SyncNowAsync();
@@ -1339,8 +1402,15 @@ public partial class MainWindow : Window
 
     private void BtnToggleAddEvent_Click(object sender, RoutedEventArgs e)
     {
-        AddEventForm.Visibility = AddEventForm.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        if (AddEventForm.Visibility == Visibility.Visible) TxtEventTitle.Focus();
+        bool show = AddEventForm.Visibility != Visibility.Visible;
+        AddEventForm.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show)
+        {
+            var dur = TimeSpan.FromMilliseconds(180);
+            AddEventForm.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, dur) { EasingFunction = EaseOut });
+            AddFormTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-8, 0, dur) { EasingFunction = EaseOut });
+            TxtEventTitle.Focus();
+        }
     }
 
     private void BtnCancelAdd_Click(object sender, RoutedEventArgs e) => AddEventForm.Visibility = Visibility.Collapsed;
