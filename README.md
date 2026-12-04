@@ -21,8 +21,12 @@
 ## Preview
 
 <p align="center">
-  <img src="docs/assets/preview-full.png" alt="Desktop Calendar Glass Preview" width="880" />
+  <img src="docs/assets/preview-full.png" alt="Desktop Calendar Glass 3D Liquid Glass Preview" width="880" />
 </p>
+
+| Compact Color-Bar Mini Mode (`320×300`) | Live Liquid Glass Settings |
+| :---: | :---: |
+| <img src="docs/assets/preview-compact.png" alt="Compact Color-Bar Mini Mode" width="430" /> | <img src="docs/assets/preview-settings.png" alt="Live Settings Panel" width="430" /> |
 
 ---
 
@@ -41,7 +45,8 @@ Desktop Calendar Glass v2.0 is a complete rewrite in **pure native C# WPF (.NET 
 
 ## Key Features
 
-- **Liquid Glass Design (Dark & Light Themes)**: Crystal-clear DWM glass transparency, customizable glass opacity & specular sheen, 16px rounded corners, segmented navigation capsule, and a subtle readability veil for bright wallpapers.
+- **3D Liquid Glass & Classic Themes (Dark / Light)**: 3-layer beveled crystal rim, diagonal specular glass reflection, corner glints, inset-bar event cards, inverse readability halo for mixed bright/dark wallpapers, and customizable glass opacity & sheen.
+- **Compact Color-Bar Mini Mode**: Shrink freely down to `320×300` — automatically switches to sleek color-only event bars while preserving 1-click day popovers.
 - **Wallpaper Engine & Rainmeter Compatible**: Sits cleanly above animated wallpapers and strictly below all regular application windows (`HWND_BOTTOM`), passing clicks through to desktop icons (`SysListView32` hit-test protection).
 - **1-Click Event Management**: Click any date cell to open the day popover, add new events (`+ Add Event`, all-day or timed), or delete events directly in Google Calendar.
 - **Automatic Return to Desktop**: Clicking empty desktop space or switching to another app automatically closes the interactive overlay and returns to the clean calendar view.

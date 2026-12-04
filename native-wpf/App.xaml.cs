@@ -35,7 +35,8 @@ public partial class App : System.Windows.Application
 
         if (e.Args.Length >= 3 && e.Args[0] == "--render-preview")
         {
-            RenderPreviewScreenshot(e.Args[1], e.Args[2]);
+            string mode = e.Args.Length >= 4 ? e.Args[3] : "full";
+            RenderPreviewScreenshot(e.Args[1], e.Args[2], mode);
             Shutdown();
             return;
         }
@@ -220,7 +221,7 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private void RenderPreviewScreenshot(string bgPath, string outPath)
+    private void RenderPreviewScreenshot(string bgPath, string outPath, string mode = "full")
     {
         try
         {
@@ -230,11 +231,14 @@ public partial class App : System.Windows.Application
             Auth = new GoogleAuthService(DataDir);
             Calendar = new GoogleCalendarService(Auth, DataDir);
 
+            bool isCompact = string.Equals(mode, "compact", StringComparison.OrdinalIgnoreCase);
+            bool isSettings = string.Equals(mode, "settings", StringComparison.OrdinalIgnoreCase);
+
             ViewYear = 2026;
             ViewMonth = 12;
             Settings = new AppearanceSettings
             {
-                GlassOpacity = 16,
+                GlassOpacity = isCompact ? 20 : 16,
                 GlassSheen = 90,
                 GlassTone = "dark",
                 GlassStyle = "liquid",
@@ -244,7 +248,10 @@ public partial class App : System.Windows.Application
                 Language = "ko",
             };
             I18n.SetLanguage("ko");
-            Geom = new WindowGeometry { X = 180, Y = 84, Width = 1560, Height = 912 };
+
+            int w = isCompact ? 560 : 1560;
+            int h = isCompact ? 400 : 912;
+            Geom = new WindowGeometry { X = 180, Y = 84, Width = w, Height = h };
 
             Calendar.Cache.Calendars = new List<CalendarInfo>
             {
@@ -257,15 +264,19 @@ public partial class App : System.Windows.Application
                 new() { Id = "1", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-07", Title = "프로젝트 킥오프 미팅", StartTime = "10:00", EndTime = "11:00", Color = "#60a5fa" },
                 new() { Id = "2", CalendarId = "design", CalendarName = "Design & Release", InstanceDate = "2026-12-10", Title = "Liquid Glass UI 리뷰", StartTime = "14:00", EndTime = "15:30", Color = "#a78bfa" },
                 new() { Id = "3", CalendarId = "design", CalendarName = "Design & Release", InstanceDate = "2026-12-15", Title = "v2.0 네이티브 릴리즈", IsAllDay = true, Color = "#a78bfa" },
-                new() { Id = "4", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-18", Title = "성능 최적화 점검", StartTime = "16:30", EndTime = "17:30", Color = "#60a5fa" },
-                new() { Id = "5", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-24", Title = "크리스마스 이브 🎄", IsAllDay = true, Color = "#34d399" },
-                new() { Id = "6", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-25", Title = "크리스마스", IsAllDay = true, Color = "#34d399" },
-                new() { Id = "7", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-31", Title = "연말 회고 & 정리", StartTime = "15:00", EndTime = "16:00", Color = "#60a5fa" },
+                new() { Id = "4", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-15", Title = "릴리즈 노트 검수", StartTime = "13:00", EndTime = "14:00", Color = "#60a5fa" },
+                new() { Id = "5", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-15", Title = "팀 회고 미팅", StartTime = "17:00", EndTime = "18:00", Color = "#60a5fa" },
+                new() { Id = "6", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-18", Title = "성능 최적화 점검", StartTime = "16:30", EndTime = "17:30", Color = "#60a5fa" },
+                new() { Id = "7", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-24", Title = "크리스마스 이브 🎄", IsAllDay = true, Color = "#34d399" },
+                new() { Id = "8", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-25", Title = "크리스마스", IsAllDay = true, Color = "#34d399" },
+                new() { Id = "9", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-31", Title = "연말 회고 & 정리", StartTime = "15:00", EndTime = "16:00", Color = "#60a5fa" },
             };
             Calendar.Cache.LastSuccessAt = DateTimeOffset.Now;
 
             var win = new MainWindow(this, isInteractiveOverlay: true);
-            win.PreparePreviewVisual();
+            win.Width = w;
+            win.Height = h;
+            win.PreparePreviewVisual(w, h, openSettings: isSettings);
 
             var content = (UIElement)win.Content;
             win.Content = null;
@@ -287,10 +298,11 @@ public partial class App : System.Windows.Application
 
             var host = new System.Windows.Controls.Border
             {
-                Width = 1560,
-                Height = 912,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-                VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                Width = w,
+                Height = h,
+                HorizontalAlignment = isCompact ? System.Windows.HorizontalAlignment.Right : System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = isCompact ? System.Windows.VerticalAlignment.Top : System.Windows.VerticalAlignment.Center,
+                Margin = isCompact ? new Thickness(0, 72, 84, 0) : new Thickness(0),
                 Resources = win.Resources,
                 Child = content,
             };

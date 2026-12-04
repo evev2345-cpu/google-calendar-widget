@@ -21,8 +21,12 @@
 ## 미리보기
 
 <p align="center">
-  <img src="docs/assets/preview-full.png" alt="Desktop Calendar Glass 미리보기" width="880" />
+  <img src="docs/assets/preview-full.png" alt="Desktop Calendar Glass 3D Liquid Glass 미리보기" width="880" />
 </p>
+
+| 미니 컬러바 위젯 모드 (`320×300`) | 실시간 Liquid Glass 설정창 |
+| :---: | :---: |
+| <img src="docs/assets/preview-compact.png" alt="미니 컬러바 위젯 모드" width="430" /> | <img src="docs/assets/preview-settings.png" alt="실시간 설정창" width="430" /> |
 
 ---
 
@@ -41,7 +45,8 @@ v2.0은 **순수 네이티브 C# WPF (.NET 8)**로 전면 재작성되어 리소
 
 ## 핵심 기능
 
-- **Liquid Glass 디자인 (다크 & 라이트 테마)**: 투명도·광택 조절, 16px 둥근 유리 모서리, 상단 일체형 네비게이션 캡슐, 밝은 배경화면에서도 선명한 가독성 베일 적용
+- **3D Liquid Glass & 기본 유리 테마 (다크 / 라이트)**: 3중 입체 크리스탈 테두리, 사선 거울 반사광, 모서리 반짝임, 인셋 컬러바 일정 카드, 명암이 섞인 배경화면용 역색상 가독성 후광, 불투명도·광택 실시간 조절 지원
+- **미니 컬러바 위젯 모드**: 최소 `320×300`까지 자유롭게 축소 가능하며, 소형 크기에서는 글자 대신 깔끔한 컬러 바로 자동 전환 (날짜 클릭 시 전체 일정 팝오버 유지)
 - **Wallpaper Engine & Rainmeter 호환**: 움직이는 배경화면 위에 선명하게 표시되면서 일반 프로그램 창 아래(`HWND_BOTTOM`)로 고정되며, 바탕화면 아이콘 클릭도 방해하지 않음
 - **원클릭 일정 추가 · 삭제**: 달력 날짜 칸을 1번 클릭하면 해당 날짜 팝오버가 열리며, `+ 일정 추가`(종일/시간 지정) 및 `×` 삭제가 Google 캘린더에 바로 반영됨
 - **자동 기본 화면 복귀**: 설정창이나 일정 팝오버를 열었다가 바탕화면 빈 곳이나 다른 프로그램을 클릭하면 자동으로 깔끔한 기본 달력 화면으로 복귀

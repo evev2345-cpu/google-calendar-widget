@@ -163,16 +163,25 @@ public partial class MainWindow : Window
     public void OpenDrawerPublic() => OpenDrawer();
     public void OpenDayPopoverPublic(DateTime date) => OpenDayPopover(date);
 
-    public void PreparePreviewVisual()
+    private double _previewWidthOverride;
+    private double _previewHeightOverride;
+    private double EffectiveWidth => _previewWidthOverride > 0 ? _previewWidthOverride : ActualWidth;
+    private double EffectiveHeight => _previewHeightOverride > 0 ? _previewHeightOverride : ActualHeight;
+
+    public void PreparePreviewVisual(double w, double h, bool openSettings = false)
     {
+        _previewWidthOverride = w;
+        _previewHeightOverride = h;
         ApplyAppearance();
         ApplyLocalizedStaticLabels();
-        LiveClockText.Text = "21:55:00";
+        UpdateResponsiveChrome();
+        LiveClockText.Text = "22:30:00";
         LiveDateText.Text = "2026. 12. 04 (금)";
         SetSyncBadge("#34D399", _i18n.T("sync_connected"));
-        LastSyncText.Text = "마지막 동기화: 12. 04. 21:55";
+        LastSyncText.Text = "마지막 동기화: 12. 04. 22:30";
         RenderCalendar();
         RenderLegend();
+        if (openSettings) OpenDrawer();
     }
 
     public void SetUnlocked(bool unlocked)
@@ -468,17 +477,17 @@ public partial class MainWindow : Window
         ApplyTypographyTokens();
     }
 
-    private bool IsCompactMode => ActualWidth < 680 || ActualHeight < 440;
+    private bool IsCompactMode => EffectiveWidth < 680 || EffectiveHeight < 440;
 
     private void UpdateResponsiveChrome()
     {
-        bool ultraCompact = ActualWidth < 520;
+        bool ultraCompact = EffectiveWidth < 520;
         bool compact = IsCompactMode;
 
         SyncStatusText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         LastSyncText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         LiveDateText.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
-        LiveClockText.Visibility = ActualWidth < 400 ? Visibility.Collapsed : Visibility.Visible;
+        LiveClockText.Visibility = EffectiveWidth < 400 ? Visibility.Collapsed : Visibility.Visible;
         BtnSync.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
         LegendPanel.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -486,13 +495,13 @@ public partial class MainWindow : Window
     private void ApplyTypographyTokens()
     {
         double autoFactor;
-        if (ActualWidth > 100 && IsCompactMode)
+        if (EffectiveWidth > 100 && IsCompactMode)
         {
-            autoFactor = Math.Clamp(ActualWidth / 960.0, 0.56, 0.85);
+            autoFactor = Math.Clamp(EffectiveWidth / 960.0, 0.56, 0.85);
         }
-        else if (_settings.AutoTextScale && ActualWidth > 200)
+        else if (_settings.AutoTextScale && EffectiveWidth > 200)
         {
-            autoFactor = Math.Clamp(ActualWidth / 1440.0, 0.72, 1.45);
+            autoFactor = Math.Clamp(EffectiveWidth / 1440.0, 0.72, 1.45);
         }
         else
         {
@@ -659,7 +668,7 @@ public partial class MainWindow : Window
         double evFs = (double)Resources["FsEvent"];
         bool compactMode = IsCompactMode;
         bool light = _settings.GlassTone == "light";
-        double approxCellH = Math.Max(42, (ActualHeight - (compactMode ? 120 : 170)) / rows);
+        double approxCellH = Math.Max(42, (EffectiveHeight - (compactMode ? 120 : 170)) / rows);
         int maxSlots = Math.Max(1, (int)((approxCellH - 34) / (evFs * 1.9 + 5)));
 
         for (int idx = 0; idx < totalCells; idx++)
