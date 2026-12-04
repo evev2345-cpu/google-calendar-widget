@@ -304,6 +304,12 @@ public static class Win32Desktop
             InvalidateRect(prevParent, IntPtr.Zero, true);
     }
 
+    public static void RaiseWithinParent(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
     public static void CleanupDesktopWindow(IntPtr hwnd, IntPtr prevParent)
     {
         if (hwnd != IntPtr.Zero && IsWindow(hwnd) && GetParentHwnd(hwnd) != IntPtr.Zero)

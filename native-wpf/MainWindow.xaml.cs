@@ -223,6 +223,17 @@ public partial class MainWindow : Window
         _desktopParent = parent;
         _lastVirtualRect = Win32Desktop.GetVirtualScreenRect();
         _clickWatcher.Start();
+
+        // Re-assert Z-order inside WorkerW after Progman finishes processing desktop click
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(260);
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_isDesktopMode && !_closing && _hwnd != IntPtr.Zero)
+                    Win32Desktop.RaiseWithinParent(_hwnd);
+            });
+        });
     }
 
     private void EnterInteractiveMode(bool openSettings = false)
