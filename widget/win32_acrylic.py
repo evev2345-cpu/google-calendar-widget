@@ -381,10 +381,9 @@ def attach_to_desktop_mode(
         pt = wintypes.POINT(x, y)
         user32.ScreenToClient(wintypes.HWND(workerw), ctypes.byref(pt))
 
-        style = user32.GetWindowLongW(h, GWL_STYLE)
-        new_style = (style & ~WS_POPUP) | WS_CHILD | WS_VISIBLE
-        user32.SetWindowLongW(h, GWL_STYLE, new_style)
-
+        # IMPORTANT: Do NOT mutate GWL_STYLE (WS_POPUP -> WS_CHILD) on a WinForms Form;
+        # WinForms throws inside WndProc when a TopLevel Form has WS_CHILD toggled.
+        # SetParent(hwnd, workerw) works cleanly while preserving native WS_POPUP.
         prev = user32.SetParent(h, wintypes.HWND(workerw))
         if prev or get_parent_hwnd(hwnd) == workerw:
             # Place at HWND_TOP *within* WorkerW so we render above Wallpaper Engine / wallpaper,
@@ -434,10 +433,6 @@ def detach_from_desktop_mode(
 
     if get_parent_hwnd(hwnd) != 0:
         user32.SetParent(h, wintypes.HWND(0))
-
-    style = user32.GetWindowLongW(h, GWL_STYLE)
-    new_style = (style & ~WS_CHILD) | WS_POPUP | WS_VISIBLE
-    user32.SetWindowLongW(h, GWL_STYLE, new_style)
 
     ex_style = user32.GetWindowLongW(h, GWL_EXSTYLE)
     new_ex = (ex_style | WS_EX_TOOLWINDOW) & ~(WS_EX_APPWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)

@@ -248,16 +248,22 @@ class WidgetController:
         return self.hwnd
 
     def _run_on_ui_thread(self, fn) -> None:
+        def _safe_fn() -> None:
+            try:
+                fn()
+            except Exception as exc:
+                self.logger.exception("UI thread callback failed: %s", exc)
+
         native = getattr(self.window, "native", None) if self.window else None
         if native is not None and hasattr(native, "BeginInvoke"):
             try:
                 import System  # type: ignore
 
-                native.BeginInvoke(System.Action(fn))
+                native.BeginInvoke(System.Action(_safe_fn))
                 return
-            except Exception:
-                pass
-        fn()
+            except Exception as exc:
+                self.logger.debug("BeginInvoke fallback: %s", exc)
+        _safe_fn()
 
     def _apply_native_styles(self) -> None:
         hwnd = self._resolve_hwnd()
@@ -687,6 +693,16 @@ class WidgetJsApi:
 
 def main() -> int:
     logger = _setup_logging()
+
+    def _log_uncaught(exc_type, exc_value, exc_tb) -> None:
+        logger.error("Uncaught exception", exc_info=(exc_type, exc_value, exc_tb))
+
+    sys.excepthook = _log_uncaught
+    if hasattr(threading, "excepthook"):
+        threading.excepthook = lambda args: logger.error(
+            "Uncaught thread exception", exc_info=(args.exc_type, args.exc_value, args.exc_traceback)
+        )
+
     mutex = _acquire_single_instance_mutex()
     if mutex is None:
         logger.info("Widget is already running. Exiting cleanly.")
