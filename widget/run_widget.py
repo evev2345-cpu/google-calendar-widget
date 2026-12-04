@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ctypes
+import gc
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -15,8 +16,26 @@ import time
 import urllib.request
 import webbrowser
 
-# Must be set BEFORE importing webview to prevent white flash on WebView2 startup
+# Must be set BEFORE importing webview to prevent white flash and trim WebView2 memory
 os.environ["WEBVIEW2_DEFAULT_BACKGROUND_COLOR"] = "0x00000000"
+os.environ.setdefault(
+    "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+    " ".join(
+        [
+            "--renderer-process-limit=1",
+            "--js-flags=--max-old-space-size=64",
+            "--disable-gpu-shader-disk-cache",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-domain-reliability",
+            "--disable-sync",
+            "--disable-extensions",
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,Translate,OptimizationHints,MediaRouter",
+            "--no-first-run",
+            "--disable-default-apps",
+        ]
+    ),
+)
 
 if getattr(sys, "frozen", False):
     REPO_ROOT = Path(sys.executable).resolve().parent
@@ -84,13 +103,16 @@ def _backend_healthy() -> bool:
 def _start_embedded_backend(logger: logging.Logger) -> None:
     def _serve() -> None:
         try:
+            backend_dir = REPO_ROOT / "backend"
+            if backend_dir.is_dir() and str(backend_dir) not in sys.path:
+                sys.path.insert(0, str(backend_dir))
             import uvicorn
-            from backend.app.config import Settings
-            from backend.app.main import create_app
+            from app.config import Settings
+            from app.main import create_app
 
             settings = Settings()
             settings.ensure_runtime_dirs()
-            app = create_app(settings)
+            app = create_app(settings=settings)
             uvicorn.run(app, host=settings.host, port=settings.port, log_config=None)
         except Exception as exc:
             logger.exception("Embedded backend failed: %s", exc)
@@ -99,27 +121,26 @@ def _start_embedded_backend(logger: logging.Logger) -> None:
     thread.start()
 
 
+def _trim_working_set() -> None:
+    """Return unused startup pages to Windows without affecting active performance."""
+    gc.collect()
+    if sys.platform != "win32":
+        return
+    try:
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.GetCurrentProcess()
+        kernel32.SetProcessWorkingSetSize(handle, ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+    except Exception:
+        pass
+
+
 def _ensure_backend_running(logger: logging.Logger) -> None:
     if _backend_healthy():
         return
 
-    if getattr(sys, "frozen", False):
-        logger.info("Frozen mode: starting embedded FastAPI backend on %s:%s", BACKEND_HOST, BACKEND_PORT)
-        _start_embedded_backend(logger)
-    else:
-        vbs = REPO_ROOT / "scripts" / "run-backend-hidden.vbs"
-        runner = REPO_ROOT / "backend" / "run_server.py"
-        pythonw = REPO_ROOT / ".venv" / "Scripts" / "pythonw.exe"
-        python_exe = REPO_ROOT / ".venv" / "Scripts" / "python.exe"
-
-        if vbs.is_file():
-            logger.info("Backend offline; starting via run-backend-hidden.vbs")
-            subprocess.Popen(["wscript.exe", str(vbs)], cwd=str(REPO_ROOT))
-        elif runner.is_file():
-            exe = pythonw if pythonw.is_file() else python_exe
-            logger.info("Backend offline; starting %s", runner)
-            creation = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            subprocess.Popen([str(exe), str(runner)], cwd=str(REPO_ROOT), creationflags=creation)
+    # Run FastAPI embedded in the same process to avoid a second Python interpreter (~35-65 MB saved)
+    logger.info("Starting embedded FastAPI backend on %s:%s", BACKEND_HOST, BACKEND_PORT)
+    _start_embedded_backend(logger)
 
     for _ in range(30):
         if _backend_healthy():
@@ -567,6 +588,7 @@ class WidgetController:
         self._run_on_ui_thread(self._apply_native_styles)
         self._notify_js_mode()
         self._update_tray_visuals()
+        threading.Timer(6.0, _trim_working_set).start()
 
     def show_foreground(self, _icon=None, _item=None) -> None:
         if self.mode == "desktop":
