@@ -229,6 +229,7 @@ class WidgetController:
         self._watchdog_started: bool = False
         self._hotspot_form = None
         self._hotspot_hwnd: int = 0
+        self._last_mode_switch_ts: float = 0.0
 
     def _resolve_hwnd(self) -> int:
         if self.window is not None and getattr(self.window, "native", None) is not None:
@@ -393,7 +394,7 @@ class WidgetController:
         if self.window is not None:
             try:
                 self.window.evaluate_js(
-                    "window.DCG && window.DCG.openSettingsDrawer && window.DCG.openSettingsDrawer();"
+                    "window.DCG && window.DCG.openSettingsDrawer && window.DCG.openSettingsDrawer(true);"
                 )
             except Exception:
                 pass
@@ -464,6 +465,7 @@ class WidgetController:
             else:
                 self.mode = "widget"
                 self._desktop_parent_hwnd = 0
+                self._last_mode_switch_ts = time.monotonic()
 
                 def _do_detach() -> None:
                     self._hide_hotspot()
@@ -562,6 +564,25 @@ class WidgetController:
         if native is None:
             return
 
+        def _on_deactivate(_sender, _args):
+            if self.mode != "widget" or self.unlocked or self._closing:
+                return
+            # Ignore focus transitions right after popping forward from hotspot/tray
+            if time.monotonic() - self._last_mode_switch_ts < 1.0:
+                return
+
+            def _auto_pin() -> None:
+                time.sleep(0.15)
+                if (
+                    self.mode == "widget"
+                    and not self.unlocked
+                    and not self._closing
+                    and time.monotonic() - self._last_mode_switch_ts >= 1.0
+                ):
+                    self.set_mode("desktop", persist=False)
+
+            threading.Thread(target=_auto_pin, name="dcg-auto-pin", daemon=True).start()
+
         def _on_size_changed(_sender, _args):
             if self.mode == "widget" and not self.unlocked and not self._closing:
                 try:
@@ -573,6 +594,7 @@ class WidgetController:
                     pass
 
         try:
+            native.Deactivate += _on_deactivate
             native.SizeChanged += _on_size_changed
         except Exception as exc:
             self.logger.debug("WinForms lifecycle hook skipped: %s", exc)

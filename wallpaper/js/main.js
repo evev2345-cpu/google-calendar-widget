@@ -209,9 +209,9 @@
     loadViewMonth();
   };
 
-  DCG.openSettingsDrawer = function () {
+  DCG.openSettingsDrawer = function (fromHotspot) {
     if (DCG.appearance && DCG.appearance.openDrawer) {
-      DCG.appearance.openDrawer();
+      DCG.appearance.openDrawer(Boolean(fromHotspot));
     }
   };
 

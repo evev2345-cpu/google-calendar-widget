@@ -14,6 +14,7 @@
 
   var dom = {};
   var widgetUnlocked = false;
+  var autoPinOnDrawerClose = false;
 
   function tr(key, vars) {
     return DCG.i18n && DCG.i18n.t ? DCG.i18n.t(key, vars) : key;
@@ -290,8 +291,9 @@
     updateUnlockButtonLabel();
   }
 
-  function openDrawer() {
+  function openDrawer(fromHotspot) {
     if (!dom.drawerBackdrop) return;
+    autoPinOnDrawerClose = Boolean(fromHotspot);
     state.draftSettings = Object.assign({}, getEffectiveSettings());
     syncFormFromSettings(state.draftSettings);
     dom.status.textContent = state.weOverrideEnabled ? tr("status_we_override") : "";
@@ -305,6 +307,14 @@
       state.draftSettings = null;
       state.localFilePreviewDataUrl = null;
       applyEffectiveAppearance();
+    }
+    if (autoPinOnDrawerClose && !widgetUnlocked) {
+      autoPinOnDrawerClose = false;
+      if (global.pywebview && global.pywebview.api && global.pywebview.api.set_mode) {
+        global.pywebview.api.set_mode("desktop");
+      }
+    } else {
+      autoPinOnDrawerClose = false;
     }
   }
 
