@@ -345,7 +345,11 @@ class WidgetController:
                 form.Bounds = Drawing.Rectangle(hx, hy, size, size)
 
                 def _on_click(_sender, _args):
-                    self.open_settings_from_desktop()
+                    threading.Thread(
+                        target=self.open_settings_from_desktop,
+                        name="dcg-hotspot-click",
+                        daemon=True,
+                    ).start()
 
                 form.Click += _on_click
                 form.Show()
