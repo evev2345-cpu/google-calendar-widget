@@ -303,18 +303,11 @@
   function closeDrawer(discardDraft) {
     if (!dom.drawerBackdrop) return;
     dom.drawerBackdrop.classList.add("is-hidden");
+    autoPinOnDrawerClose = false;
     if (discardDraft) {
       state.draftSettings = null;
       state.localFilePreviewDataUrl = null;
       applyEffectiveAppearance();
-    }
-    if (autoPinOnDrawerClose && !widgetUnlocked) {
-      autoPinOnDrawerClose = false;
-      if (global.pywebview && global.pywebview.api && global.pywebview.api.set_mode) {
-        global.pywebview.api.set_mode("desktop");
-      }
-    } else {
-      autoPinOnDrawerClose = false;
     }
   }
 

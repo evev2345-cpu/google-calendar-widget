@@ -649,7 +649,7 @@ class WidgetController:
             rect = self._capture_current_screen_rect(hwnd)
             x, y, w, h = rect
             _save_window_state({"x": x, "y": y, "width": w, "height": h}, self.mode)
-            self._run_on_ui_thread(lambda: w32.send_to_desktop_bottom(hwnd))
+            self._last_mode_switch_ts = time.monotonic()
 
         self._notify_js_mode()
         self._update_tray_visuals()
