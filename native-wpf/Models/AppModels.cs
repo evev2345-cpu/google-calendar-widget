@@ -13,6 +13,9 @@ public sealed class AppearanceSettings
     [JsonPropertyName("glass_tone")]
     public string GlassTone { get; set; } = "dark";
 
+    [JsonPropertyName("glass_style")]
+    public string GlassStyle { get; set; } = "liquid";
+
     [JsonPropertyName("ui_text_scale")]
     public int UiTextScale { get; set; } = 100;
 

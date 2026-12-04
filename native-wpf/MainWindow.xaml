@@ -423,6 +423,77 @@
                     </Border.Background>
                 </Border>
 
+                <!-- Liquid Glass 3D Beveled Crystal Layers (Reference-inspired thick glass rim + diagonal reflection) -->
+                <Grid x:Name="LiquidGlassLayer" IsHitTestVisible="False" Visibility="Collapsed">
+                    <!-- 1. Clean diagonal specular glass reflection plane across upper glass -->
+                    <Border x:Name="LiquidDiagonalGloss" CornerRadius="21">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0.15,0" EndPoint="0.32,1">
+                                <GradientStop Color="#2CFFFFFF" Offset="0.0" />
+                                <GradientStop Color="#16FFFFFF" Offset="0.34" />
+                                <GradientStop Color="#0BFFFFFF" Offset="0.38" />
+                                <GradientStop Color="#00FFFFFF" Offset="0.395" />
+                                <GradientStop Color="#00FFFFFF" Offset="0.88" />
+                                <GradientStop Color="#14FFFFFF" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+
+                    <!-- 2. Thick translucent inner bevel tube (gives 3D 4mm glass wall depth) -->
+                    <Border Margin="1.5"
+                            CornerRadius="20.5"
+                            BorderThickness="4.5"
+                            Opacity="0.85">
+                        <Border.BorderBrush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#36FFFFFF" Offset="0.0" />
+                                <GradientStop Color="#12FFFFFF" Offset="0.22" />
+                                <GradientStop Color="#06FFFFFF" Offset="0.50" />
+                                <GradientStop Color="#10FFFFFF" Offset="0.78" />
+                                <GradientStop Color="#30FFFFFF" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.BorderBrush>
+                    </Border>
+
+                    <!-- 3. Sharp inner refractive ring (inset inside bevel tube) -->
+                    <Border Margin="5.5"
+                            CornerRadius="16.5"
+                            BorderThickness="1">
+                        <Border.BorderBrush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#72FFFFFF" Offset="0.0" />
+                                <GradientStop Color="#1AFFFFFF" Offset="0.35" />
+                                <GradientStop Color="#0AFFFFFF" Offset="0.65" />
+                                <GradientStop Color="#58FFFFFF" Offset="1.0" />
+                            </LinearGradientBrush>
+                        </Border.BorderBrush>
+                    </Border>
+
+                    <!-- 4. Crisp top-left & bottom-right glass rim specular glints -->
+                    <Ellipse Width="120" Height="18"
+                             HorizontalAlignment="Left" VerticalAlignment="Top"
+                             Margin="22,-7,0,0">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#C8FFFFFF" Offset="0" />
+                                <GradientStop Color="#38FFFFFF" Offset="0.45" />
+                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                    <Ellipse Width="110" Height="16"
+                             HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                             Margin="0,0,26,-6">
+                        <Ellipse.Fill>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#A8FFFFFF" Offset="0" />
+                                <GradientStop Color="#2EFFFFFF" Offset="0.45" />
+                                <GradientStop Color="#00FFFFFF" Offset="1" />
+                            </RadialGradientBrush>
+                        </Ellipse.Fill>
+                    </Ellipse>
+                </Grid>
+
                 <!-- Subtle Top/Bottom Readability Veil for bright wallpapers -->
                 <Border x:Name="ReadabilityVeil" CornerRadius="15" IsHitTestVisible="False" />
 
@@ -758,9 +829,15 @@
                                             <Slider x:Name="SldGlassSheen" Minimum="0" Maximum="100" Value="75" ValueChanged="SettingsSlider_Changed" Margin="0,4,0,8" />
 
                                             <TextBlock x:Name="LblGlassTone" Text="유리 텍스트 톤" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                            <ComboBox x:Name="CmbGlassTone" SelectionChanged="SettingsControl_Changed">
+                                            <ComboBox x:Name="CmbGlassTone" SelectionChanged="SettingsControl_Changed" Margin="0,0,0,10">
                                                 <ComboBoxItem Tag="dark" Content="어두운 유리 (밝은 글씨)" />
                                                 <ComboBoxItem Tag="light" Content="밝은 유리 (어두운 글씨)" />
+                                            </ComboBox>
+
+                                            <TextBlock x:Name="LblGlassStyle" Text="유리 질감 스타일" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                            <ComboBox x:Name="CmbGlassStyle" SelectionChanged="SettingsControl_Changed">
+                                                <ComboBoxItem Tag="liquid" Content="Liquid Glass (입체 크리스탈 유리)" />
+                                                <ComboBoxItem Tag="classic" Content="기본 유리 (Classic)" />
                                             </ComboBox>
                                         </StackPanel>
                                     </Border>

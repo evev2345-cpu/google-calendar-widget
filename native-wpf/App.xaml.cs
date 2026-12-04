@@ -33,6 +33,13 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Length >= 3 && e.Args[0] == "--render-preview")
+        {
+            RenderPreviewScreenshot(e.Args[1], e.Args[2]);
+            Shutdown();
+            return;
+        }
+
         _mutex = new Mutex(true, @"Global\DesktopCalendarGlassNativeMutex", out bool created);
         if (!created)
         {
@@ -211,6 +218,101 @@ public partial class App : System.Windows.Application
         try { InteractiveWindow?.Close(); } catch { }
         try { DesktopWindow?.Close(); } catch { }
         Shutdown();
+    }
+
+    private void RenderPreviewScreenshot(string bgPath, string outPath)
+    {
+        try
+        {
+            var root = ResolveDataRoot();
+            DataDir = Path.Combine(root, "data");
+            I18n = new I18nService(AppContext.BaseDirectory);
+            Auth = new GoogleAuthService(DataDir);
+            Calendar = new GoogleCalendarService(Auth, DataDir);
+
+            ViewYear = 2026;
+            ViewMonth = 12;
+            Settings = new AppearanceSettings
+            {
+                GlassOpacity = 16,
+                GlassSheen = 90,
+                GlassTone = "dark",
+                GlassStyle = "liquid",
+                UiTextScale = 105,
+                EventTextScale = 105,
+                AutoTextScale = false,
+                Language = "ko",
+            };
+            I18n.SetLanguage("ko");
+            Geom = new WindowGeometry { X = 180, Y = 84, Width = 1560, Height = 912 };
+
+            Calendar.Cache.Calendars = new List<CalendarInfo>
+            {
+                new() { Id = "work", Summary = "Work", Color = "#60a5fa", IsPrimary = true, Selected = true },
+                new() { Id = "design", Summary = "Design & Release", Color = "#a78bfa", Selected = true },
+                new() { Id = "holidays", Summary = "Holidays", Color = "#34d399", Selected = true },
+            };
+            Calendar.Cache.Events = new List<CalendarEvent>
+            {
+                new() { Id = "1", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-07", Title = "프로젝트 킥오프 미팅", StartTime = "10:00", EndTime = "11:00", Color = "#60a5fa" },
+                new() { Id = "2", CalendarId = "design", CalendarName = "Design & Release", InstanceDate = "2026-12-10", Title = "Liquid Glass UI 리뷰", StartTime = "14:00", EndTime = "15:30", Color = "#a78bfa" },
+                new() { Id = "3", CalendarId = "design", CalendarName = "Design & Release", InstanceDate = "2026-12-15", Title = "v2.0 네이티브 릴리즈", IsAllDay = true, Color = "#a78bfa" },
+                new() { Id = "4", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-18", Title = "성능 최적화 점검", StartTime = "16:30", EndTime = "17:30", Color = "#60a5fa" },
+                new() { Id = "5", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-24", Title = "크리스마스 이브 🎄", IsAllDay = true, Color = "#34d399" },
+                new() { Id = "6", CalendarId = "holidays", CalendarName = "Holidays", InstanceDate = "2026-12-25", Title = "크리스마스", IsAllDay = true, Color = "#34d399" },
+                new() { Id = "7", CalendarId = "work", CalendarName = "Work", InstanceDate = "2026-12-31", Title = "연말 회고 & 정리", StartTime = "15:00", EndTime = "16:00", Color = "#60a5fa" },
+            };
+            Calendar.Cache.LastSuccessAt = DateTimeOffset.Now;
+
+            var win = new MainWindow(this, isInteractiveOverlay: true);
+            win.PreparePreviewVisual();
+
+            var content = (UIElement)win.Content;
+            win.Content = null;
+
+            var canvas = new System.Windows.Controls.Grid { Width = 1920, Height = 1080 };
+            var bmp = new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(bgPath, UriKind.Absolute);
+            bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+
+            canvas.Children.Add(new System.Windows.Controls.Image
+            {
+                Source = bmp,
+                Stretch = System.Windows.Media.Stretch.UniformToFill,
+                Width = 1920,
+                Height = 1080,
+            });
+
+            var host = new System.Windows.Controls.Border
+            {
+                Width = 1560,
+                Height = 912,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                Resources = win.Resources,
+                Child = content,
+            };
+            canvas.Children.Add(host);
+
+            canvas.Measure(new System.Windows.Size(1920, 1080));
+            canvas.Arrange(new System.Windows.Rect(0, 0, 1920, 1080));
+            canvas.UpdateLayout();
+
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(1920, 1080, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(canvas);
+
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+            using var fs = File.Create(outPath);
+            enc.Save(fs);
+        }
+        catch (Exception ex)
+        {
+            LogError("RenderPreview", ex);
+        }
     }
 
     private void InitTray()

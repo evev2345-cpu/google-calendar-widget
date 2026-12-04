@@ -161,6 +161,18 @@ public partial class MainWindow : Window
     public void OpenDrawerPublic() => OpenDrawer();
     public void OpenDayPopoverPublic(DateTime date) => OpenDayPopover(date);
 
+    public void PreparePreviewVisual()
+    {
+        ApplyAppearance();
+        ApplyLocalizedStaticLabels();
+        LiveClockText.Text = "21:55:00";
+        LiveDateText.Text = "2026. 12. 04 (금)";
+        SetSyncBadge("#34D399", _i18n.T("sync_connected"));
+        LastSyncText.Text = "마지막 동기화: 12. 04. 21:55";
+        RenderCalendar();
+        RenderLegend();
+    }
+
     public void SetUnlocked(bool unlocked)
     {
         _unlocked = unlocked;
@@ -330,11 +342,75 @@ public partial class MainWindow : Window
     private void ApplyAppearance()
     {
         bool light = _settings.GlassTone == "light";
+        bool liquid = !string.Equals(_settings.GlassStyle, "classic", StringComparison.OrdinalIgnoreCase);
         byte alpha = (byte)Math.Clamp((int)Math.Round(_settings.GlassOpacity / 100.0 * 255), 0, 230);
         ShellBorder.Background = new SolidColorBrush(light
             ? Color.FromArgb(alpha, 255, 255, 255)
             : Color.FromArgb(alpha, 18, 22, 30));
-        SheenOverlay.Opacity = Math.Clamp(_settings.GlassSheen / 100.0, 0, 1);
+        double sheen = Math.Clamp(_settings.GlassSheen / 100.0, 0, 1);
+        SheenOverlay.Opacity = sheen;
+
+        // Liquid Glass 3D beveled crystal rim + diagonal specular reflection + corner glints
+        ShellBorder.CornerRadius = new CornerRadius(liquid ? 22 : 16);
+        SheenOverlay.CornerRadius = new CornerRadius(liquid ? 21 : 15);
+        ReadabilityVeil.CornerRadius = new CornerRadius(liquid ? 21 : 15);
+        LiquidGlassLayer.Visibility = liquid ? Visibility.Visible : Visibility.Collapsed;
+        LiquidGlassLayer.Opacity = Math.Clamp(0.45 + sheen * 0.55, 0.30, 1.0);
+        SheenOverlay.Opacity = liquid ? sheen * 0.35 : sheen;
+
+        ShellBorder.BorderThickness = new Thickness(liquid ? 1.8 : 1.5);
+        ShellBorder.BorderBrush = liquid
+            ? new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1),
+                GradientStops = new GradientStopCollection
+                {
+                    new(Color.FromArgb(245, 255, 255, 255), 0.0),
+                    new(Color.FromArgb(145, 232, 240, 252), 0.22),
+                    new(Color.FromArgb(72, 255, 255, 255), 0.50),
+                    new(Color.FromArgb(145, 232, 240, 252), 0.78),
+                    new(Color.FromArgb(235, 255, 255, 255), 1.0),
+                }
+            }
+            : new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(1, 1),
+                GradientStops = new GradientStopCollection
+                {
+                    new(Color.FromArgb(200, 255, 255, 255), 0.0),
+                    new(Color.FromArgb(88, 220, 238, 255), 0.30),
+                    new(Color.FromArgb(26, 255, 255, 255), 0.58),
+                    new(Color.FromArgb(64, 255, 255, 255), 0.82),
+                    new(Color.FromArgb(150, 255, 255, 255), 1.0),
+                }
+            };
+
+        NavCapsule.CornerRadius = new CornerRadius(liquid ? 15 : 12);
+        NavCapsule.BorderThickness = new Thickness(liquid ? 1.4 : 1);
+        NavCapsule.BorderBrush = liquid
+            ? new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(0, 1),
+                GradientStops = new GradientStopCollection
+                {
+                    new(Color.FromArgb(215, 255, 255, 255), 0.0),
+                    new(Color.FromArgb(65, 255, 255, 255), 0.48),
+                    new(Color.FromArgb(145, 255, 255, 255), 1.0),
+                }
+            }
+            : new LinearGradientBrush
+            {
+                StartPoint = new System.Windows.Point(0, 0),
+                EndPoint = new System.Windows.Point(0, 1),
+                GradientStops = new GradientStopCollection
+                {
+                    new(Color.FromArgb(114, 255, 255, 255), 0.0),
+                    new(Color.FromArgb(34, 255, 255, 255), 1.0),
+                }
+            };
 
         Resources["TextPrimaryBrush"] = new SolidColorBrush(light ? Color.FromArgb(242, 16, 22, 34) : Color.FromArgb(245, 255, 255, 255));
         Resources["TextSecondaryBrush"] = new SolidColorBrush(light ? Color.FromArgb(196, 24, 33, 50) : Color.FromArgb(200, 255, 255, 255));
@@ -655,10 +731,32 @@ public partial class MainWindow : Window
 
     private UIElement BuildEventPill(CalendarEvent evt, double fontSize, bool wrap)
     {
+        bool liquid = !string.Equals(_settings.GlassStyle, "classic", StringComparison.OrdinalIgnoreCase);
+        bool light = _settings.GlassTone == "light";
         var accent = ParseBrush(evt.Color, "#60a5fa");
-        var bg = evt.IsAllDay
-            ? new SolidColorBrush(Color.FromArgb(80, ((SolidColorBrush)accent).Color.R, ((SolidColorBrush)accent).Color.G, ((SolidColorBrush)accent).Color.B))
-            : (System.Windows.Media.Brush)Resources["EventBgBrush"];
+        var accentColor = ((SolidColorBrush)accent).Color;
+
+        System.Windows.Media.Brush bg;
+        if (evt.IsAllDay)
+        {
+            bg = liquid
+                ? new LinearGradientBrush(
+                    Color.FromArgb(112, accentColor.R, accentColor.G, accentColor.B),
+                    Color.FromArgb(64, accentColor.R, accentColor.G, accentColor.B),
+                    90)
+                : new SolidColorBrush(Color.FromArgb(80, accentColor.R, accentColor.G, accentColor.B));
+        }
+        else if (liquid)
+        {
+            bg = new LinearGradientBrush(
+                light ? Color.FromArgb(204, 255, 255, 255) : Color.FromArgb(164, 26, 32, 46),
+                light ? Color.FromArgb(156, 241, 245, 249) : Color.FromArgb(132, 12, 16, 26),
+                90);
+        }
+        else
+        {
+            bg = (System.Windows.Media.Brush)Resources["EventBgBrush"];
+        }
 
         var prefix = evt.IsAllDay
             ? (evt.IsMultiDay ? $"{evt.DayIndex}/{evt.TotalDays} " : _i18n.T("all_day") + " ")
@@ -692,15 +790,30 @@ public partial class MainWindow : Window
             FontWeight = FontWeights.Medium,
         });
 
-        return new Border
+        var inner = new Border
         {
             Background = bg,
             BorderBrush = accent,
             BorderThickness = new Thickness(3, 0, 0, 0),
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(liquid ? 6.5 : 5),
             Padding = new Thickness(6, 3.5, 6, 3.5),
-            Margin = new Thickness(0, 0, 0, 4),
             Child = tb,
+        };
+
+        if (!liquid)
+        {
+            inner.Margin = new Thickness(0, 0, 0, 4);
+            return inner;
+        }
+
+        // Liquid Glass elevated pill with specular top rim
+        return new Border
+        {
+            CornerRadius = new CornerRadius(7),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            BorderBrush = new SolidColorBrush(light ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(68, 255, 255, 255)),
+            Margin = new Thickness(0, 0, 0, 4),
+            Child = inner,
         };
     }
 
@@ -833,6 +946,7 @@ public partial class MainWindow : Window
         _updatingControls = true;
         SelectComboTag(CmbLanguage, _settings.Language);
         SelectComboTag(CmbGlassTone, _settings.GlassTone);
+        SelectComboTag(CmbGlassStyle, _settings.GlassStyle);
         SldUiTextScale.Value = _settings.UiTextScale;
         SldEventTextScale.Value = _settings.EventTextScale;
         ChkAutoTextScale.IsChecked = _settings.AutoTextScale;
@@ -964,6 +1078,7 @@ public partial class MainWindow : Window
         if (_updatingControls || !IsLoaded) return;
         _settings.Language = (CmbLanguage.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "auto";
         _settings.GlassTone = (CmbGlassTone.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "dark";
+        _settings.GlassStyle = (CmbGlassStyle.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "liquid";
         _settings.UiTextScale = (int)SldUiTextScale.Value;
         _settings.EventTextScale = (int)SldEventTextScale.Value;
         _settings.AutoTextScale = ChkAutoTextScale.IsChecked == true;
