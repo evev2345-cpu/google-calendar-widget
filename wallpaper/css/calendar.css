@@ -727,6 +727,103 @@ body {
   font-size: var(--fs-meta);
 }
 
+.popover-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.popover-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--hairline);
+}
+
+.popover-add-form.is-hidden {
+  display: none;
+}
+
+.popover-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--control-border);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+:root[data-glass-tone="light"] .popover-input {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+.popover-input:focus {
+  border-color: var(--text-primary);
+}
+
+.popover-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.popover-time-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.popover-time-row.is-hidden {
+  display: none;
+}
+
+.popover-time {
+  width: auto;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+}
+
+.popover-form-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.popover-event-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.popover-delete-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 6px;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.popover-delete-btn:hover {
+  color: var(--status-err);
+  background: rgba(248, 113, 113, 0.16);
+}
+
 /* Settings Drawer */
 .drawer-backdrop {
   position: fixed;

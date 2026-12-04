@@ -227,6 +227,8 @@ class WidgetController:
         self._closing: bool = False
         self._lock = threading.Lock()
         self._watchdog_started: bool = False
+        self._hotspot_form = None
+        self._hotspot_hwnd: int = 0
 
     def _resolve_hwnd(self) -> int:
         if self.window is not None and getattr(self.window, "native", None) is not None:
@@ -294,6 +296,7 @@ class WidgetController:
             )
             self._desktop_parent_hwnd = parent_hwnd
             self._last_virtual_rect = w32.get_virtual_screen_rect()
+            self._ensure_hotspot(self._last_screen_rect)
             self.logger.info(
                 "Applied Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
                 hwnd,
@@ -303,8 +306,7 @@ class WidgetController:
                 self._last_screen_rect,
             )
         else:
-            if not self.unlocked:
-                w32.send_to_desktop_bottom(hwnd)
+            self._hide_hotspot()
             rect = w32.get_window_rect(hwnd)
             if rect and rect[2] >= 300 and rect[3] >= 200:
                 self._last_screen_rect = rect
@@ -317,6 +319,80 @@ class WidgetController:
                 self.backdrop_mode,
                 rect,
             )
+
+    def _ensure_hotspot(self, rect: tuple[int, int, int, int]) -> None:
+        """Create/position a 46x46px invisible clickable overlay directly over the ⚙ button."""
+        if sys.platform != "win32" or self._closing:
+            return
+        x, y, w, h = rect
+        size = 46
+        hx = int(x + w - 62)
+        hy = int(y + h - 58)
+        try:
+            import System.Drawing as Drawing  # type: ignore
+            import System.Windows.Forms as WinForms  # type: ignore
+
+            if self._hotspot_form is None:
+                form = WinForms.Form()
+                form.FormBorderStyle = getattr(WinForms.FormBorderStyle, "None")
+                form.ShowInTaskbar = False
+                form.TopMost = False
+                form.StartPosition = WinForms.FormStartPosition.Manual
+                form.BackColor = Drawing.Color.Black
+                form.Opacity = 0.02  # Visually invisible, 100% clickable on Windows
+                form.Cursor = WinForms.Cursors.Hand
+                form.Text = "DCG Settings Hotspot"
+                form.Bounds = Drawing.Rectangle(hx, hy, size, size)
+
+                def _on_click(_sender, _args):
+                    self.open_settings_from_desktop()
+
+                form.Click += _on_click
+                form.Show()
+                self._hotspot_form = form
+                self._hotspot_hwnd = int(form.Handle.ToInt64())
+                w32.apply_toolwindow_style(self._hotspot_hwnd)
+            else:
+                self._hotspot_form.Bounds = Drawing.Rectangle(hx, hy, size, size)
+                if not self._hotspot_form.Visible:
+                    self._hotspot_form.Show()
+
+            if self._hotspot_hwnd:
+                # Keep above desktop icons, strictly below normal application windows
+                w32.send_to_desktop_bottom(self._hotspot_hwnd)
+        except Exception as exc:
+            self.logger.debug("Settings hotspot setup skipped: %s", exc)
+
+    def _hide_hotspot(self) -> None:
+        if self._hotspot_form is not None:
+            try:
+                self._hotspot_form.Hide()
+            except Exception:
+                pass
+
+    def _destroy_hotspot(self) -> None:
+        if self._hotspot_form is not None:
+            try:
+                self._hotspot_form.Close()
+                self._hotspot_form.Dispose()
+            except Exception:
+                pass
+            self._hotspot_form = None
+            self._hotspot_hwnd = 0
+
+    def open_settings_from_desktop(self) -> None:
+        """Called when the user clicks the always-clickable ⚙ hotspot in Desktop Mode."""
+        if self.mode != "widget":
+            self.set_mode("widget")
+        else:
+            self.show_foreground()
+        if self.window is not None:
+            try:
+                self.window.evaluate_js(
+                    "window.DCG && window.DCG.openSettingsDrawer && window.DCG.openSettingsDrawer();"
+                )
+            except Exception:
+                pass
 
     def _notify_js_mode(self) -> None:
         if self.window is None:
@@ -371,6 +447,7 @@ class WidgetController:
                     )
                     self._desktop_parent_hwnd = parent_hwnd
                     self._last_virtual_rect = w32.get_virtual_screen_rect()
+                    self._ensure_hotspot(rect)
                     self.logger.info(
                         "Switched to Desktop Mode HWND=%s embedded=%s parent=%s layout=%s rect=%s",
                         hwnd,
@@ -386,6 +463,7 @@ class WidgetController:
                 self._desktop_parent_hwnd = 0
 
                 def _do_detach() -> None:
+                    self._hide_hotspot()
                     w32.detach_from_desktop_mode(
                         hwnd,
                         rect,
@@ -475,11 +553,6 @@ class WidgetController:
         if native is None:
             return
 
-        def _on_deactivate(_sender, _args):
-            if self.mode == "widget" and not self.unlocked and not self._closing:
-                hwnd = self._resolve_hwnd()
-                w32.send_to_desktop_bottom(hwnd)
-
         def _on_size_changed(_sender, _args):
             if self.mode == "widget" and not self.unlocked and not self._closing:
                 try:
@@ -487,12 +560,10 @@ class WidgetController:
 
                     if native.WindowState == WinForms.FormWindowState.Minimized:
                         native.WindowState = WinForms.FormWindowState.Normal
-                        w32.send_to_desktop_bottom(self._resolve_hwnd())
                 except Exception:
                     pass
 
         try:
-            native.Deactivate += _on_deactivate
             native.SizeChanged += _on_size_changed
         except Exception as exc:
             self.logger.debug("WinForms lifecycle hook skipped: %s", exc)
@@ -604,7 +675,11 @@ class WidgetController:
         parent = self._desktop_parent_hwnd
         self._desktop_parent_hwnd = 0
         if hwnd:
-            self._run_on_ui_thread(lambda: w32.cleanup_desktop_window(hwnd, parent))
+            def _cleanup() -> None:
+                self._destroy_hotspot()
+                w32.cleanup_desktop_window(hwnd, parent)
+
+            self._run_on_ui_thread(_cleanup)
             time.sleep(0.08)
 
         if self.tray is not None:

@@ -265,7 +265,8 @@ def is_window_valid(hwnd: int) -> bool:
 def get_parent_hwnd(hwnd: int) -> int:
     if sys.platform != "win32" or not hwnd:
         return 0
-    return int(_user32().GetParent(wintypes.HWND(hwnd)) or 0)
+    # GA_PARENT (1) returns the actual parent window even for WS_POPUP windows
+    return int(_user32().GetAncestor(wintypes.HWND(hwnd), 1) or 0)
 
 
 def get_virtual_screen_rect() -> tuple[int, int, int, int]:

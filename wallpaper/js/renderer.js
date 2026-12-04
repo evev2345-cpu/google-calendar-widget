@@ -7,6 +7,7 @@
   var resizeObserver = null;
   var currentGrid = null;
   var openPopoverCell = null;
+  var availableCalendars = [];
   var lastCapacity = 3;
   var metricProbeEl = null;
 
@@ -28,6 +29,16 @@
     dom.popoverBackdrop = document.getElementById("day-popover-backdrop");
     dom.popoverTitle = document.getElementById("popover-title");
     dom.popoverEvents = document.getElementById("popover-events");
+    dom.popoverStatus = document.getElementById("popover-status");
+    dom.popoverAddForm = document.getElementById("popover-add-form");
+    dom.btnToggleAddEvent = document.getElementById("btn-toggle-add-event");
+    dom.btnCancelAddEvent = document.getElementById("btn-cancel-add-event");
+    dom.evtTitleInput = document.getElementById("evt-title-input");
+    dom.evtAllDayInput = document.getElementById("evt-allday-input");
+    dom.evtTimeInputs = document.getElementById("evt-time-inputs");
+    dom.evtStartInput = document.getElementById("evt-start-input");
+    dom.evtEndInput = document.getElementById("evt-end-input");
+    dom.evtCalendarSelect = document.getElementById("evt-calendar-select");
   }
 
   function applyVisualSettings() {
@@ -117,6 +128,7 @@
   }
 
   function renderLegend(calendars) {
+    availableCalendars = Array.isArray(calendars) ? calendars.slice() : [];
     dom.legendList.innerHTML = "";
     if (!Array.isArray(calendars) || calendars.length === 0) {
       var empty = document.createElement("span");
@@ -269,6 +281,34 @@
     eventsContainer.appendChild(moreBtn);
   }
 
+  function populateCalendarSelect() {
+    if (!dom.evtCalendarSelect) return;
+    dom.evtCalendarSelect.innerHTML = "";
+    var list = availableCalendars.filter(function (c) {
+      return c && c.id && String(c.id).indexOf("holiday@group.v.calendar.google.com") === -1;
+    });
+    if (list.length === 0) {
+      list = availableCalendars.slice();
+    }
+    for (var i = 0; i < list.length; i++) {
+      var opt = document.createElement("option");
+      opt.value = list[i].id;
+      opt.textContent = list[i].summary || list[i].id;
+      if (list[i].is_primary) {
+        opt.selected = true;
+      }
+      dom.evtCalendarSelect.appendChild(opt);
+    }
+  }
+
+  function formatApiError(err) {
+    var msg = (err && err.message) || "";
+    if (msg === "scope_upgrade_required") {
+      return tr("event_scope_upgrade");
+    }
+    return tr("event_error", { err: msg || "error" });
+  }
+
   function openDayPopover(cell) {
     openPopoverCell = cell;
     if (DCG.i18n && DCG.i18n.formatPopoverDate) {
@@ -278,6 +318,17 @@
       dom.popoverTitle.textContent =
         cell.year + "년 " + cell.month + "월 " + cell.day + "일 (" + dow + ")";
     }
+    if (dom.popoverStatus) {
+      dom.popoverStatus.textContent = "";
+    }
+    if (dom.popoverAddForm) {
+      dom.popoverAddForm.classList.add("is-hidden");
+    }
+    if (dom.evtTitleInput) {
+      dom.evtTitleInput.value = "";
+      dom.evtTitleInput.placeholder = tr("event_title_placeholder");
+    }
+    populateCalendarSelect();
     dom.popoverEvents.innerHTML = "";
 
     if (!cell.events || cell.events.length === 0) {
@@ -287,43 +338,78 @@
       dom.popoverEvents.appendChild(empty);
     } else {
       for (var i = 0; i < cell.events.length; i++) {
-        var evt = cell.events[i];
-        var card = document.createElement("div");
-        card.className = "popover-event-card";
-        card.style.setProperty("--event-color", evt.color || "#3b82f6");
+        (function (evt) {
+          var card = document.createElement("div");
+          card.className = "popover-event-card";
+          card.style.setProperty("--event-color", evt.color || "#3b82f6");
 
-        var top = document.createElement("div");
-        top.className = "popover-event-top";
+          var top = document.createElement("div");
+          top.className = "popover-event-top";
 
-        var title = document.createElement("span");
-        title.className = "popover-event-title";
-        title.textContent = evt.title || tr("untitled_event");
+          var title = document.createElement("span");
+          title.className = "popover-event-title";
+          title.textContent = evt.title || tr("untitled_event");
 
-        var time = document.createElement("span");
-        time.className = "popover-event-time";
-        if (evt.is_all_day) {
-          time.textContent = evt.is_multi_day
-            ? tr("all_day_multi", { day: evt.day_index, total: evt.total_days })
-            : tr("all_day");
-        } else {
-          time.textContent = evt.end_time ? evt.start_time + " - " + evt.end_time : evt.start_time || "";
-        }
+          var right = document.createElement("div");
+          right.className = "popover-event-right";
 
-        top.appendChild(title);
-        top.appendChild(time);
-        card.appendChild(top);
+          var time = document.createElement("span");
+          time.className = "popover-event-time";
+          if (evt.is_all_day) {
+            time.textContent = evt.is_multi_day
+              ? tr("all_day_multi", { day: evt.day_index, total: evt.total_days })
+              : tr("all_day");
+          } else {
+            time.textContent = evt.end_time ? evt.start_time + " - " + evt.end_time : evt.start_time || "";
+          }
+          right.appendChild(time);
 
-        var metaParts = [];
-        if (evt.calendar_name) metaParts.push(evt.calendar_name);
-        if (evt.location) metaParts.push(evt.location);
-        if (metaParts.length > 0) {
-          var meta = document.createElement("div");
-          meta.className = "popover-event-meta";
-          meta.textContent = metaParts.join(" · ");
-          card.appendChild(meta);
-        }
+          if (evt.id && evt.calendar_id && String(evt.calendar_id).indexOf("holiday@group.v.calendar.google.com") === -1) {
+            var delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "popover-delete-btn";
+            delBtn.title = tr("event_delete_title");
+            delBtn.textContent = "×";
+            delBtn.addEventListener("click", function (e) {
+              e.stopPropagation();
+              delBtn.disabled = true;
+              DCG.api
+                .deleteEvent(evt.id, evt.calendar_id, cell.year, cell.month)
+                .then(function () {
+                  if (dom.popoverStatus) {
+                    dom.popoverStatus.textContent = tr("event_deleted");
+                  }
+                  if (DCG.refreshCalendar) {
+                    DCG.refreshCalendar();
+                  }
+                  closeDayPopover();
+                })
+                .catch(function (err) {
+                  delBtn.disabled = false;
+                  if (dom.popoverStatus) {
+                    dom.popoverStatus.textContent = formatApiError(err);
+                  }
+                });
+            });
+            right.appendChild(delBtn);
+          }
 
-        dom.popoverEvents.appendChild(card);
+          top.appendChild(title);
+          top.appendChild(right);
+          card.appendChild(top);
+
+          var metaParts = [];
+          if (evt.calendar_name) metaParts.push(evt.calendar_name);
+          if (evt.location) metaParts.push(evt.location);
+          if (metaParts.length > 0) {
+            var meta = document.createElement("div");
+            meta.className = "popover-event-meta";
+            meta.textContent = metaParts.join(" · ");
+            card.appendChild(meta);
+          }
+
+          dom.popoverEvents.appendChild(card);
+        })(cell.events[i]);
       }
     }
 
@@ -456,6 +542,69 @@
       if (popoverCard) {
         popoverCard.addEventListener("click", function (e) {
           e.stopPropagation();
+        });
+      }
+      if (dom.btnToggleAddEvent && dom.popoverAddForm) {
+        dom.btnToggleAddEvent.addEventListener("click", function (e) {
+          e.stopPropagation();
+          var hidden = dom.popoverAddForm.classList.toggle("is-hidden");
+          if (!hidden && dom.evtTitleInput) {
+            dom.evtTitleInput.focus();
+          }
+        });
+      }
+      if (dom.btnCancelAddEvent && dom.popoverAddForm) {
+        dom.btnCancelAddEvent.addEventListener("click", function (e) {
+          e.stopPropagation();
+          dom.popoverAddForm.classList.add("is-hidden");
+        });
+      }
+      if (dom.evtAllDayInput && dom.evtTimeInputs) {
+        dom.evtAllDayInput.addEventListener("change", function () {
+          dom.evtTimeInputs.classList.toggle("is-hidden", dom.evtAllDayInput.checked);
+        });
+      }
+      if (dom.popoverAddForm) {
+        dom.popoverAddForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!openPopoverCell || !dom.evtTitleInput || !dom.evtCalendarSelect) return;
+          var titleVal = dom.evtTitleInput.value.trim();
+          var calId = dom.evtCalendarSelect.value;
+          if (!titleVal || !calId) return;
+
+          var isAllDay = Boolean(dom.evtAllDayInput && dom.evtAllDayInput.checked);
+          var payload = {
+            calendar_id: calId,
+            title: titleVal,
+            date: openPopoverCell.iso,
+            is_all_day: isAllDay,
+            start_time: isAllDay ? null : (dom.evtStartInput && dom.evtStartInput.value) || "09:00",
+            end_time: isAllDay ? null : (dom.evtEndInput && dom.evtEndInput.value) || "10:00",
+            location: ""
+          };
+
+          if (dom.popoverStatus) {
+            dom.popoverStatus.textContent = tr("event_saving");
+          }
+          DCG.api
+            .createEvent(payload)
+            .then(function () {
+              if (dom.popoverStatus) {
+                dom.popoverStatus.textContent = tr("event_saved");
+              }
+              dom.popoverAddForm.classList.add("is-hidden");
+              dom.evtTitleInput.value = "";
+              if (DCG.refreshCalendar) {
+                DCG.refreshCalendar();
+              }
+              closeDayPopover();
+            })
+            .catch(function (err) {
+              if (dom.popoverStatus) {
+                dom.popoverStatus.textContent = formatApiError(err);
+              }
+            });
         });
       }
     },

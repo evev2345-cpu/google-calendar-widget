@@ -209,6 +209,12 @@
     loadViewMonth();
   };
 
+  DCG.openSettingsDrawer = function () {
+    if (DCG.appearance && DCG.appearance.openDrawer) {
+      DCG.appearance.openDrawer();
+    }
+  };
+
   // Wallpaper Engine User Properties & Lifecycle Integration
   global.wallpaperPropertyListener = {
     applyUserProperties: function (properties) {

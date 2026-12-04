@@ -72,3 +72,58 @@ def test_controller_mode_switch_preserves_rect_and_cleans_up_on_quit(tmp_path: P
         ctrl.quit_widget()
         mock_cleanup.assert_called_once_with(12345, 99999)
         assert run_widget._load_window_state()["mode"] == "desktop"
+
+
+def test_create_and_delete_event_endpoints(tmp_path: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    backend_dir = REPO_ROOT / "backend"
+    if str(backend_dir) not in sys.path:
+        sys.path.insert(0, str(backend_dir))
+
+    from app.config import Settings
+    from app.main import create_app
+
+    settings = Settings(
+        data_dir=tmp_path / "data",
+        log_dir=tmp_path / "logs",
+        client_secret_path=tmp_path / "data" / "client_secret.json",
+    )
+    app = create_app(settings)
+
+    class _FakeClient:
+        def __init__(self, _creds):
+            pass
+
+        def create_event(self, calendar_id, **kwargs):
+            return {"id": "evt_created_1", "calendar_id": calendar_id, **kwargs}
+
+        def delete_event(self, calendar_id, event_id):
+            return None
+
+    async def _noop_sync(*_args, **_kwargs):
+        return {"status": "connected"}
+
+    with (
+        patch.object(app.state.auth_manager, "get_valid_credentials", return_value=object()),
+        patch("app.routers.calendar.GoogleCalendarClient", _FakeClient),
+        patch.object(app.state.sync_service, "sync_month", side_effect=_noop_sync),
+    ):
+        client = TestClient(app)
+        resp = client.post(
+            "/api/events",
+            json={
+                "calendar_id": "primary",
+                "title": "테스트 미팅",
+                "date": "2026-12-10",
+                "is_all_day": False,
+                "start_time": "14:00",
+                "end_time": "15:00",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.json() == {"ok": True, "event_id": "evt_created_1"}
+
+        del_resp = client.delete("/api/events/evt_created_1?calendar_id=primary&year=2026&month=12")
+        assert del_resp.status_code == 200
+        assert del_resp.json() == {"ok": True}

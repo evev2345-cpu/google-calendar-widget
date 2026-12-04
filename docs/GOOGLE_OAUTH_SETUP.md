@@ -14,8 +14,9 @@ Desktop Calendar Glass는 사용자 로컬 PC의 `127.0.0.1:18420` 백엔드에�
 ## 2. Google Auth Platform (OAuth 동의 화면) 구성
 1. 좌측 메뉴 **Google Auth Platform → 브랜딩(Branding)**으로 이동해 앱 이름(예: `Desktop Calendar Glass`)과 지원 이메일을 입력합니다.
 2. **대상(Audience)**에서 사용자 유형을 **외부(External)**로 선택합니다.
-3. **데이터 액세스(Data Access)**에서 다음 읽기 전용 스코프를 추가합니다:
+3. **데이터 액세스(Data Access)**에서 다음 스코프를 추가합니다:
    - `https://www.googleapis.com/auth/calendar.readonly`
+   - `https://www.googleapis.com/auth/calendar.events`
 4. 테스트 상태로 사용하는 경우, **대상(Audience) → 테스트 사용자(Test users)**에 연결할 모든 Google 계정 이메일(개인/학교/회사 등)을 추가합니다.
 
 > **참고 (테스트 상태 7일 만료):**  

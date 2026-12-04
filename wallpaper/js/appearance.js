@@ -571,6 +571,7 @@
       updateUnlockButtonLabel();
     },
 
+    openDrawer: openDrawer,
     closeDrawer: closeDrawer
   };
 })(window);

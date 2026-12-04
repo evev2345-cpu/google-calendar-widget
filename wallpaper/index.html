@@ -94,13 +94,39 @@
     <div id="day-popover" class="day-popover">
       <div class="popover-head">
         <h2 id="popover-title" class="popover-title">2026년 12월 4일</h2>
-        <button id="btn-close-popover" class="glass-btn icon-only" type="button" aria-label="닫기" data-i18n-aria="close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+        <div class="popover-head-actions">
+          <button id="btn-toggle-add-event" class="glass-btn" type="button" data-i18n="event_add_btn">+ 일정 추가</button>
+          <button id="btn-close-popover" class="glass-btn icon-only" type="button" aria-label="닫기" data-i18n-aria="close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
       </div>
+
+      <form id="popover-add-form" class="popover-add-form is-hidden">
+        <input id="evt-title-input" class="popover-input" type="text" maxlength="200" required placeholder="일정 제목을 입력하세요" />
+        <div class="popover-form-row">
+          <label class="drawer-checkbox-row">
+            <input id="evt-allday-input" type="checkbox" />
+            <span data-i18n="event_all_day_label">종일 일정</span>
+          </label>
+          <div id="evt-time-inputs" class="popover-time-row">
+            <input id="evt-start-input" class="popover-input popover-time" type="time" value="09:00" />
+            <span>-</span>
+            <input id="evt-end-input" class="popover-input popover-time" type="time" value="10:00" />
+          </div>
+        </div>
+        <div class="popover-form-row">
+          <select id="evt-calendar-select" class="drawer-select"></select>
+          <div class="popover-form-btns">
+            <button id="btn-cancel-add-event" class="glass-btn" type="button" data-i18n="event_cancel_btn">취소</button>
+            <button id="btn-submit-add-event" class="glass-btn" type="submit" data-i18n="event_save_btn">추가</button>
+          </div>
+        </div>
+      </form>
+      <div id="popover-status" class="drawer-status"></div>
       <div id="popover-events" class="popover-events"></div>
     </div>
   </div>

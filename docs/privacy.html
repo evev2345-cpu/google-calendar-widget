@@ -123,12 +123,13 @@
       <section>
         <h2>2. Google User Data Accessed</h2>
         <p>
-          When you choose to connect one or more Google accounts, Desktop Calendar Glass requests the following read-only OAuth 2.0 scope:
+          When you choose to connect one or more Google accounts, Desktop Calendar Glass requests the following OAuth 2.0 scopes:
         </p>
         <ul>
-          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — Read-only access to your Google Calendar list (calendar names, colors, primary account email) and event details (event titles, start/end times, all-day flags, and locations) solely to render your monthly calendar widget.</li>
+          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — Read-only access to your Google Calendar list (calendar names, colors, primary account email) and event details to render your monthly calendar widget.</li>
+          <li><code>https://www.googleapis.com/auth/calendar.events</code> — Used solely when you explicitly create or delete an event from the widget's day popover.</li>
         </ul>
-        <p>The application never creates, modifies, or deletes your calendars or events.</p>
+        <p>The application never modifies or deletes events automatically in the background without your direct action.</p>
       </section>
 
       <section>
@@ -186,11 +187,12 @@
 
       <section>
         <h2>2. 접근하는 Google 사용자 데이터</h2>
-        <p>사용자가 Google 계정을 연결할 때 아래의 읽기 전용 OAuth 2.0 권한만 요청합니다:</p>
+        <p>사용자가 Google 계정을 연결할 때 아래의 OAuth 2.0 권한을 요청합니다:</p>
         <ul>
-          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — 바탕화면 월간 달력 위젯 표시를 위해 캘린더 목록(이름, 색상, 기본 이메일)과 일정 정보(제목, 시작/종료 시각, 종일 여부, 위치)를 읽기 전용으로 조회합니다.</li>
+          <li><code>https://www.googleapis.com/auth/calendar.readonly</code> — 바탕화면 월간 달력 위젯 표시를 위해 캘린더 목록(이름, 색상, 기본 이메일)과 일정 정보를 조회합니다.</li>
+          <li><code>https://www.googleapis.com/auth/calendar.events</code> — 사용자가 위젯 팝오버에서 직접 일정을 추가하거나 삭제할 때만 사용됩니다.</li>
         </ul>
-        <p>본 앱은 사용자의 캘린더나 일정을 생성, 수정, 삭제하지 않습니다.</p>
+        <p>사용자의 직접 조작 없이 백그라운드에서 일정을 임의로 수정하거나 삭제하지 않습니다.</p>
       </section>
 
       <section>

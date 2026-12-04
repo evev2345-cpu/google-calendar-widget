@@ -336,8 +336,8 @@
       <img class="hero-icon" src="icon-512.png" alt="Desktop Calendar Glass" />
       <div class="hero-copy">
         <div class="pill">
-          <span class="en-only">Local-Only Windows Desktop Widget · Read-Only Sync</span>
-          <span class="ko-only">Windows 로컬 전용 데스크톱 위젯 · 읽기 전용 동기화</span>
+          <span class="en-only">Local-Only Windows Desktop Widget · Multi-Account Sync</span>
+          <span class="ko-only">Windows 로컬 전용 데스크톱 위젯 · 다중 계정 동기화</span>
         </div>
         <h1>Desktop Calendar Glass</h1>
         <p class="lead en-only">
@@ -426,18 +426,18 @@
       <h2 class="en-only">How Google Calendar Data Is Used</h2>
       <h2 class="ko-only">Google Calendar 권한 및 데이터 사용 안내</h2>
       <p class="en-only">
-        Desktop Calendar Glass requests read-only access (<code>https://www.googleapis.com/auth/calendar.readonly</code>) solely to display your Google Calendar events on your own Windows desktop.
+        Desktop Calendar Glass requests Google Calendar access (<code>calendar.readonly</code> and <code>calendar.events</code>) solely to display your monthly calendar on your Windows desktop and let you add or delete events directly from the widget.
       </p>
       <p class="ko-only">
-        Desktop Calendar Glass는 사용자의 Windows 바탕화면에 일정을 표시하기 위한 목적으로만 읽기 전용 권한(<code>https://www.googleapis.com/auth/calendar.readonly</code>)을 요청합니다.
+        Desktop Calendar Glass는 사용자의 Windows 바탕화면에 월간 일정을 표시하고 위젯에서 직접 일정을 추가·삭제할 수 있도록 <code>calendar.readonly</code> 및 <code>calendar.events</code> 권한을 요청합니다.
       </p>
       <ul>
         <li class="en-only"><strong>100% Local Processing:</strong> The local backend runs strictly on <code>127.0.0.1</code> on your computer. No calendar data or OAuth tokens are ever sent to any external developer server.</li>
         <li class="ko-only"><strong>100% 로컬 처리:</strong> 로컬 백엔드는 본인 PC의 <code>127.0.0.1</code>에서만 동작하며, 일정 데이터나 인증 토큰을 외부 개발자 서버로 전송하지 않습니다.</li>
         <li class="en-only"><strong>Encrypted Local Tokens:</strong> OAuth tokens are encrypted at rest using Windows DPAPI and stored only on your device.</li>
         <li class="ko-only"><strong>로컬 암호화 보관:</strong> OAuth 토큰은 Windows DPAPI로 암호화되어 본인 PC에만 저장됩니다.</li>
-        <li class="en-only"><strong>Read-Only Access:</strong> The app never creates, edits, or deletes your Google Calendar events.</li>
-        <li class="ko-only"><strong>읽기 전용:</strong> 사용자의 Google Calendar 일정을 생성, 수정 또는 삭제하지 않습니다.</li>
+        <li class="en-only"><strong>User-Initiated Changes Only:</strong> Events are created or deleted only when you explicitly submit them in the day popover.</li>
+        <li class="ko-only"><strong>사용자 직접 조작만 반영:</strong> 일정 추가 및 삭제는 사용자가 날짜 팝오버에서 직접 실행할 때만 반영됩니다.</li>
       </ul>
     </section>
 

@@ -112,5 +112,18 @@
   "setup_flash_disconnected": "계정({account}) 연결이 해제되었습니다.",
   "setup_flash_disconnected_all": "모든 계정 연결이 해제되었습니다.",
   "setup_flash_synced": "모든 연결된 계정의 일정을 동기화했습니다.",
-  "setup_flash_cals_saved": "선택한 캘린더 설정이 저장되고 위젯 일정이 갱신되었습니다."
+  "setup_flash_cals_saved": "선택한 캘린더 설정이 저장되고 위젯 일정이 갱신되었습니다.",
+
+  "event_add_btn": "+ 일정 추가",
+  "event_title_placeholder": "일정 제목을 입력하세요",
+  "event_all_day_label": "종일 일정",
+  "event_calendar_label": "캘린더",
+  "event_save_btn": "추가",
+  "event_cancel_btn": "취소",
+  "event_saving": "Google Calendar에 추가 중...",
+  "event_saved": "일정이 추가되었습니다.",
+  "event_delete_title": "일정 삭제",
+  "event_deleted": "일정이 삭제되었습니다.",
+  "event_scope_upgrade": "일정 추가/삭제 권한이 필요합니다. /setup에서 Google 계정을 한 번만 다시 로그인해 주세요.",
+  "event_error": "일정 처리 실패: {err}"
 }

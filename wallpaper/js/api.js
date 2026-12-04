@@ -157,6 +157,51 @@
         }
         return res.json();
       });
+    },
+
+    createEvent: function (payload) {
+      var url = DCG.getApiBase() + "/api/events";
+      return fetchWithTimeout(
+        url,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        },
+        15000
+      ).then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () {
+            return {};
+          }).then(function (err) {
+            throw new Error(err.detail || "HTTP " + res.status);
+          });
+        }
+        return res.json();
+      });
+    },
+
+    deleteEvent: function (eventId, calendarId, year, month) {
+      var url =
+        DCG.getApiBase() +
+        "/api/events/" +
+        encodeURIComponent(eventId) +
+        "?calendar_id=" +
+        encodeURIComponent(calendarId) +
+        "&year=" +
+        encodeURIComponent(year) +
+        "&month=" +
+        encodeURIComponent(month);
+      return fetchWithTimeout(url, { method: "DELETE" }, 15000).then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () {
+            return {};
+          }).then(function (err) {
+            throw new Error(err.detail || "HTTP " + res.status);
+          });
+        }
+        return res.json();
+      });
     }
   };
 })(window);

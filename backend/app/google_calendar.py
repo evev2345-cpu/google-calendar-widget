@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 from google.oauth2.credentials import Credentials
@@ -108,3 +109,42 @@ class GoogleCalendarClient:
             if not page_token:
                 break
         return events
+
+    def create_event(
+        self,
+        calendar_id: str,
+        *,
+        title: str,
+        date_str: str,
+        is_all_day: bool,
+        start_time: str | None,
+        end_time: str | None,
+        timezone_name: str,
+        location: str = "",
+    ) -> dict[str, Any]:
+        body: dict[str, Any] = {"summary": title.strip()}
+        if location.strip():
+            body["location"] = location.strip()
+
+        if is_all_day:
+            start_day = date.fromisoformat(date_str)
+            end_day = start_day + timedelta(days=1)
+            body["start"] = {"date": start_day.isoformat()}
+            body["end"] = {"date": end_day.isoformat()}
+        else:
+            st = start_time or "09:00"
+            et = end_time
+            if not et:
+                hh, mm = map(int, st.split(":"))
+                end_h = (hh + 1) % 24
+                et = f"{end_h:02d}:{mm:02d}"
+            end_date_str = date_str
+            if et <= st:
+                end_date_str = (date.fromisoformat(date_str) + timedelta(days=1)).isoformat()
+            body["start"] = {"dateTime": f"{date_str}T{st}:00", "timeZone": timezone_name}
+            body["end"] = {"dateTime": f"{end_date_str}T{et}:00", "timeZone": timezone_name}
+
+        return self._service.events().insert(calendarId=calendar_id, body=body).execute()
+
+    def delete_event(self, calendar_id: str, event_id: str) -> None:
+        self._service.events().delete(calendarId=calendar_id, eventId=event_id).execute()

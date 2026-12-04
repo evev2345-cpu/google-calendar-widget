@@ -61,3 +61,13 @@ class HealthResponse(BaseModel):
 
 class CalendarSelectionRequest(BaseModel):
     selected_ids: list[str] = Field(default_factory=list)
+
+
+class CreateEventRequest(BaseModel):
+    calendar_id: str = Field(min_length=1)
+    title: str = Field(min_length=1, max_length=200)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    is_all_day: bool = False
+    start_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    end_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    location: str = Field(default="", max_length=200)

@@ -18,7 +18,10 @@ from app.config import Settings
 from app.google_calendar import GoogleCalendarClient
 from app.token_store import TokenStore
 
-SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"]
+SCOPES = [
+    "https://www.googleapis.com/auth/calendar.readonly",
+    "https://www.googleapis.com/auth/calendar.events",
+]
 STATE_TTL_MINUTES = 10
 
 

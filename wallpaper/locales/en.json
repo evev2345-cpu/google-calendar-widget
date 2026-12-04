@@ -112,5 +112,18 @@
   "setup_flash_disconnected": "Disconnected account ({account}).",
   "setup_flash_disconnected_all": "Disconnected all Google accounts.",
   "setup_flash_synced": "Synced schedules for all connected accounts.",
-  "setup_flash_cals_saved": "Calendar selection saved and widget refreshed."
+  "setup_flash_cals_saved": "Calendar selection saved and widget refreshed.",
+
+  "event_add_btn": "+ Add Event",
+  "event_title_placeholder": "Enter event title",
+  "event_all_day_label": "All-day event",
+  "event_calendar_label": "Calendar",
+  "event_save_btn": "Add",
+  "event_cancel_btn": "Cancel",
+  "event_saving": "Adding to Google Calendar...",
+  "event_saved": "Event added.",
+  "event_delete_title": "Delete event",
+  "event_deleted": "Event deleted.",
+  "event_scope_upgrade": "Write permission required. Please re-sign in once at /setup.",
+  "event_error": "Action failed: {err}"
 }
