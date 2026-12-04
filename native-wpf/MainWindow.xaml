@@ -7,7 +7,9 @@
         Background="Transparent"
         ShowInTaskbar="False"
         ResizeMode="NoResize"
-        FontFamily="Pretendard Variable, Pretendard, Segoe UI Variable, Segoe UI, Malgun Gothic">
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        FontFamily="Pretendard Variable, Pretendard, Segoe UI Variable Text, Segoe UI, Malgun Gothic">
 
     <Window.Resources>
         <Style x:Key="GlassBtn" TargetType="Button">
@@ -666,13 +668,14 @@
                 <!-- Day Detail & Add Event Popover Overlay -->
                 <Grid x:Name="PopoverBackdrop" Background="#66000000" Visibility="Collapsed" MouseLeftButtonDown="PopoverBackdrop_MouseLeftButtonDown">
                     <Border x:Name="DayPopoverCard"
-                            Width="460" MaxHeight="620"
+                            MaxWidth="460" MaxHeight="620"
+                            Margin="14"
                             CornerRadius="18"
                             Background="{DynamicResource OverlayBgBrush}"
                             BorderBrush="#3DFFFFFF"
                             BorderThickness="1"
-                            Padding="20"
-                            HorizontalAlignment="Center"
+                            Padding="18"
+                            HorizontalAlignment="Stretch"
                             VerticalAlignment="Center"
                             MouseLeftButtonDown="SwallowClick">
                         <Grid>
@@ -748,13 +751,13 @@
 
                 <!-- Settings & Accounts Drawer Overlay -->
                 <Grid x:Name="DrawerBackdrop" Background="#55000000" Visibility="Collapsed" MouseLeftButtonDown="DrawerBackdrop_MouseLeftButtonDown">
-                    <Border Width="420"
-                            Margin="20"
+                    <Border MaxWidth="420"
+                            Margin="14"
                             CornerRadius="18"
                             Background="{DynamicResource OverlayBgBrush}"
                             BorderBrush="#3DFFFFFF"
                             BorderThickness="1"
-                            Padding="20"
+                            Padding="18"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Stretch"
                             MouseLeftButtonDown="SwallowClick">

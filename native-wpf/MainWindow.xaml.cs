@@ -87,7 +87,8 @@ public partial class MainWindow : Window
         Deactivated += OnWindowDeactivated;
         SizeChanged += (_, _) =>
         {
-            if (_settings.AutoTextScale) ApplyTypographyTokens();
+            ApplyTypographyTokens();
+            UpdateResponsiveChrome();
             RenderCalendar();
         };
         Closing += OnWindowClosing;
@@ -131,6 +132,7 @@ public partial class MainWindow : Window
     {
         UpdateClock();
         ApplyLocalizedStaticLabels();
+        UpdateResponsiveChrome();
         RenderCalendar();
         RenderLegend();
         if (_auth.IsAuthenticated)
@@ -228,7 +230,7 @@ public partial class MainWindow : Window
         if (_hwnd != IntPtr.Zero)
         {
             var r = Win32Desktop.GetWindowScreenRect(_hwnd);
-            if (r is { W: >= 400, H: >= 300 })
+            if (r is { W: >= 300, H: >= 280 })
             {
                 _lastScreenRect = r.Value;
                 _app.SaveGeometry(new WindowGeometry { X = r.Value.X, Y = r.Value.Y, Width = r.Value.W, Height = r.Value.H });
@@ -256,7 +258,7 @@ public partial class MainWindow : Window
         DrawerBackdrop.Visibility = Visibility.Collapsed;
 
         var cur = Win32Desktop.GetWindowScreenRect(_hwnd);
-        if (cur is { W: >= 400, H: >= 300 }) _lastScreenRect = cur.Value;
+        if (cur is { W: >= 300, H: >= 280 }) _lastScreenRect = cur.Value;
 
         var (embedded, parent, layout) = Win32Desktop.AttachToDesktopMode(_hwnd, _lastScreenRect);
         Win32Desktop.EnableDwmGlassTransparency(_hwnd);
@@ -451,11 +453,12 @@ public partial class MainWindow : Window
         var textShadow = new DropShadowEffect
         {
             Color = light ? Colors.White : Colors.Black,
-            BlurRadius = light ? 5 : 6,
-            ShadowDepth = light ? 0 : 1,
-            Opacity = light ? 0.55 : 0.45,
+            BlurRadius = 7,
+            ShadowDepth = 0,
+            Opacity = light ? 0.88 : 0.78,
         };
         textShadow.Freeze();
+        Resources["TextHaloEffect"] = textShadow;
         MonthTitleText.Effect = textShadow;
         LiveClockText.Effect = textShadow;
         LiveDateText.Effect = textShadow;
@@ -465,11 +468,37 @@ public partial class MainWindow : Window
         ApplyTypographyTokens();
     }
 
+    private bool IsCompactMode => ActualWidth < 680 || ActualHeight < 440;
+
+    private void UpdateResponsiveChrome()
+    {
+        bool ultraCompact = ActualWidth < 520;
+        bool compact = IsCompactMode;
+
+        SyncStatusText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        LastSyncText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        LiveDateText.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        LiveClockText.Visibility = ActualWidth < 400 ? Visibility.Collapsed : Visibility.Visible;
+        BtnSync.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+        LegendPanel.Visibility = ultraCompact ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void ApplyTypographyTokens()
     {
-        double autoFactor = _settings.AutoTextScale && ActualWidth > 200
-            ? Math.Clamp(ActualWidth / 1440.0, 0.72, 1.45)
-            : 1.0;
+        double autoFactor;
+        if (ActualWidth > 100 && IsCompactMode)
+        {
+            autoFactor = Math.Clamp(ActualWidth / 960.0, 0.56, 0.85);
+        }
+        else if (_settings.AutoTextScale && ActualWidth > 200)
+        {
+            autoFactor = Math.Clamp(ActualWidth / 1440.0, 0.72, 1.45);
+        }
+        else
+        {
+            autoFactor = 1.0;
+        }
+
         double ui = Math.Clamp(_settings.UiTextScale, 75, 150) / 100.0 * autoFactor;
         double ev = Math.Clamp(_settings.EventTextScale, 75, 150) / 100.0 * autoFactor;
 
@@ -578,6 +607,8 @@ public partial class MainWindow : Window
                 Text = cal.Summary,
                 Foreground = (System.Windows.Media.Brush)Resources["TextSecondaryBrush"],
                 FontSize = (double)Resources["FsMeta"],
+                FontWeight = FontWeights.Medium,
+                Effect = Resources["TextHaloEffect"] as Effect,
                 VerticalAlignment = VerticalAlignment.Center,
             });
             LegendPanel.Children.Add(sp);
@@ -603,8 +634,9 @@ public partial class MainWindow : Window
                     Text = _i18n.FormatWeekdayShort(dow),
                     HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
                     FontSize = (double)Resources["FsWeekday"],
-                    FontWeight = FontWeights.SemiBold,
+                    FontWeight = FontWeights.Bold,
                     Foreground = (System.Windows.Media.Brush)fg,
+                    Effect = Resources["TextHaloEffect"] as Effect,
                 }
             });
         }
@@ -625,7 +657,9 @@ public partial class MainWindow : Window
             .ToDictionary(g => g.Key, g => g.OrderBy(e => !e.IsAllDay).ThenBy(e => e.StartTime).ToList());
 
         double evFs = (double)Resources["FsEvent"];
-        double approxCellH = Math.Max(70, (ActualHeight - 170) / rows);
+        bool compactMode = IsCompactMode;
+        bool light = _settings.GlassTone == "light";
+        double approxCellH = Math.Max(42, (ActualHeight - (compactMode ? 120 : 170)) / rows);
         int maxSlots = Math.Max(1, (int)((approxCellH - 34) / (evFs * 1.9 + 5)));
 
         for (int idx = 0; idx < totalCells; idx++)
@@ -670,8 +704,9 @@ public partial class MainWindow : Window
                 {
                     Text = cellDate.Day.ToString(),
                     FontSize = (double)Resources["FsDayNum"],
-                    FontWeight = FontWeights.SemiBold,
+                    FontWeight = FontWeights.Bold,
                     Foreground = (System.Windows.Media.Brush)fg,
+                    Effect = Resources["TextHaloEffect"] as Effect,
                     Margin = new Thickness(0, 0, 0, 4),
                 };
             }
@@ -681,30 +716,79 @@ public partial class MainWindow : Window
             var eventsStack = new StackPanel();
             if (byDate.TryGetValue(iso, out var dayEvents) && dayEvents.Count > 0)
             {
-                bool overflow = dayEvents.Count > maxSlots;
-                int visibleCount = overflow ? Math.Max(0, maxSlots - 1) : dayEvents.Count;
-                for (int k = 0; k < visibleCount; k++)
-                    eventsStack.Children.Add(BuildEventPill(dayEvents[k], evFs, wrap: !overflow && dayEvents.Count <= 2));
-
-                if (overflow)
+                if (compactMode)
                 {
-                    int rem = dayEvents.Count - visibleCount;
-                    eventsStack.Children.Add(new Border
+                    // Compact / mini mode: show sleek color pills/dots instead of text
+                    var dotWrap = new WrapPanel
                     {
-                        Background = (System.Windows.Media.Brush)Resources["ControlBgBrush"],
-                        BorderBrush = (System.Windows.Media.Brush)Resources["ControlBorderBrush"],
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(6),
-                        Padding = new Thickness(7, 2, 7, 2),
-                        HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-                        Child = new TextBlock
+                        Orientation = System.Windows.Controls.Orientation.Horizontal,
+                        Margin = new Thickness(0, 2, 0, 0),
+                    };
+                    int maxDots = ActualWidth < 460 ? 3 : 5;
+                    int showDots = Math.Min(dayEvents.Count, maxDots);
+                    for (int k = 0; k < showDots; k++)
+                    {
+                        var accent = ParseBrush(dayEvents[k].Color, "#60a5fa");
+                        dotWrap.Children.Add(new Border
                         {
-                            Text = $"+{rem}",
-                            FontSize = evFs * 0.88,
-                            FontWeight = FontWeights.SemiBold,
-                            Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
-                        }
-                    });
+                            Width = ActualWidth < 460 ? 12 : 16,
+                            Height = ActualWidth < 460 ? 5 : 6,
+                            CornerRadius = new CornerRadius(3),
+                            Background = accent,
+                            BorderBrush = new SolidColorBrush(Color.FromArgb(140, 255, 255, 255)),
+                            BorderThickness = new Thickness(0.6),
+                            Margin = new Thickness(0, 0, 3, 3),
+                            ToolTip = dayEvents[k].Title,
+                        });
+                    }
+                    if (dayEvents.Count > maxDots)
+                    {
+                        dotWrap.Children.Add(new Border
+                        {
+                            Background = new SolidColorBrush(light ? Color.FromArgb(228, 244, 248, 252) : Color.FromArgb(214, 12, 16, 26)),
+                            BorderBrush = new SolidColorBrush(light ? Color.FromArgb(95, 15, 23, 42) : Color.FromArgb(110, 255, 255, 255)),
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(4),
+                            Padding = new Thickness(4, 0, 4, 0),
+                            Margin = new Thickness(0, -1, 0, 2),
+                            Child = new TextBlock
+                            {
+                                Text = $"+{dayEvents.Count - maxDots}",
+                                FontSize = Math.Max(9.5, evFs * 0.85),
+                                FontWeight = FontWeights.Bold,
+                                Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
+                            }
+                        });
+                    }
+                    eventsStack.Children.Add(dotWrap);
+                }
+                else
+                {
+                    bool overflow = dayEvents.Count > maxSlots;
+                    int visibleCount = overflow ? Math.Max(0, maxSlots - 1) : dayEvents.Count;
+                    for (int k = 0; k < visibleCount; k++)
+                        eventsStack.Children.Add(BuildEventPill(dayEvents[k], evFs, wrap: !overflow && dayEvents.Count <= 2));
+
+                    if (overflow)
+                    {
+                        int rem = dayEvents.Count - visibleCount;
+                        eventsStack.Children.Add(new Border
+                        {
+                            Background = new SolidColorBrush(light ? Color.FromArgb(228, 244, 248, 252) : Color.FromArgb(214, 12, 16, 26)),
+                            BorderBrush = new SolidColorBrush(light ? Color.FromArgb(95, 15, 23, 42) : Color.FromArgb(115, 255, 255, 255)),
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(6),
+                            Padding = new Thickness(7, 2, 7, 2),
+                            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+                            Child = new TextBlock
+                            {
+                                Text = $"+{rem}",
+                                FontSize = evFs * 0.9,
+                                FontWeight = FontWeights.Bold,
+                                Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
+                            }
+                        });
+                    }
                 }
             }
             cellPanel.Children.Add(eventsStack);
@@ -714,7 +798,7 @@ public partial class MainWindow : Window
             {
                 BorderBrush = (System.Windows.Media.Brush)Resources["HairlineBrush"],
                 BorderThickness = new Thickness(0, 0, isLastCol ? 0 : 1, isLastRow ? 0 : 1),
-                Padding = new Thickness(6, 5, 6, 5),
+                Padding = compactMode ? new Thickness(4, 3, 4, 3) : new Thickness(6, 5, 6, 5),
                 Background = isToday ? (System.Windows.Media.Brush)Resources["TodayTintBrush"] : System.Windows.Media.Brushes.Transparent,
                 Opacity = inMonth ? 1.0 : 0.38,
                 Cursor = System.Windows.Input.Cursors.Hand,
@@ -773,6 +857,7 @@ public partial class MainWindow : Window
             LineHeight = lineH,
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             MaxHeight = wrap ? lineH * 2.05 : lineH * 1.05,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         if (!string.IsNullOrEmpty(prefix))
         {
@@ -780,40 +865,50 @@ public partial class MainWindow : Window
             {
                 FontSize = titleFs * 0.86,
                 Foreground = (System.Windows.Media.Brush)Resources["TextSecondaryBrush"],
-                FontWeight = FontWeights.Medium,
+                FontWeight = FontWeights.Normal,
             });
         }
         tb.Inlines.Add(new Run(title)
         {
             FontSize = titleFs,
             Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
-            FontWeight = FontWeights.Medium,
+            FontWeight = FontWeights.Normal,
         });
 
-        var inner = new Border
+        // Clean 2-column layout: sleek inset rounded accent bar + crisp text (no bulging curved left border)
+        var cardGrid = new Grid();
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var accentBar = new Border
         {
-            Background = bg,
-            BorderBrush = accent,
-            BorderThickness = new Thickness(3, 0, 0, 0),
-            CornerRadius = new CornerRadius(liquid ? 6.5 : 5),
-            Padding = new Thickness(6, 3.5, 6, 3.5),
-            Child = tb,
+            Width = 3,
+            CornerRadius = new CornerRadius(1.5),
+            Background = accent,
+            Margin = new Thickness(0, 1.5, 6.5, 1.5),
+            VerticalAlignment = VerticalAlignment.Stretch,
         };
+        Grid.SetColumn(accentBar, 0);
+        Grid.SetColumn(tb, 1);
+        cardGrid.Children.Add(accentBar);
+        cardGrid.Children.Add(tb);
 
-        if (!liquid)
-        {
-            inner.Margin = new Thickness(0, 0, 0, 4);
-            return inner;
-        }
+        var borderBrush = liquid
+            ? new LinearGradientBrush(
+                light ? Color.FromArgb(185, 255, 255, 255) : Color.FromArgb(68, 255, 255, 255),
+                light ? Color.FromArgb(55, 15, 23, 42) : Color.FromArgb(24, 255, 255, 255),
+                90)
+            : (System.Windows.Media.Brush)Resources["ControlBorderBrush"];
 
-        // Liquid Glass elevated pill with specular top rim
         return new Border
         {
-            CornerRadius = new CornerRadius(7),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = new SolidColorBrush(light ? Color.FromArgb(190, 255, 255, 255) : Color.FromArgb(68, 255, 255, 255)),
+            Background = bg,
+            BorderBrush = borderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(liquid ? 8 : 6),
+            Padding = new Thickness(6.5, 4, 7.5, 4),
             Margin = new Thickness(0, 0, 0, 4),
-            Child = inner,
+            Child = cardGrid,
         };
     }
 
@@ -893,7 +988,7 @@ public partial class MainWindow : Window
                 leftSp.Children.Add(new TextBlock
                 {
                     Text = string.IsNullOrEmpty(evt.Title) ? _i18n.T("untitled_event") : evt.Title,
-                    FontWeight = FontWeights.SemiBold,
+                    FontWeight = FontWeights.Normal,
                     FontSize = 14,
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
@@ -910,15 +1005,31 @@ public partial class MainWindow : Window
                 }
                 cardGrid.Children.Add(leftSp);
 
+                var popRow = new Grid();
+                popRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                popRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var popBar = new Border
+                {
+                    Width = 3.5,
+                    CornerRadius = new CornerRadius(1.75),
+                    Background = ParseBrush(evt.Color, "#60a5fa"),
+                    Margin = new Thickness(0, 1, 10, 1),
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                };
+                Grid.SetColumn(popBar, 0);
+                Grid.SetColumn(cardGrid, 1);
+                popRow.Children.Add(popBar);
+                popRow.Children.Add(cardGrid);
+
                 PopoverEventsPanel.Children.Add(new Border
                 {
-                    Background = new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)),
-                    BorderBrush = ParseBrush(evt.Color, "#60a5fa"),
-                    BorderThickness = new Thickness(4, 0, 0, 0),
+                    Background = (System.Windows.Media.Brush)Resources["ControlBgBrush"],
+                    BorderBrush = (System.Windows.Media.Brush)Resources["ControlBorderBrush"],
+                    BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(10),
-                    Padding = new Thickness(12, 9, 10, 9),
+                    Padding = new Thickness(10, 9, 10, 9),
                     Margin = new Thickness(0, 0, 0, 8),
-                    Child = cardGrid,
+                    Child = popRow,
                 });
             }
         }
@@ -1130,22 +1241,22 @@ public partial class MainWindow : Window
 
         if (_resizeDir.Contains('R'))
         {
-            Width = Math.Max(720, _resizeStartW + dx);
+            Width = Math.Max(320, _resizeStartW + dx);
         }
         else if (_resizeDir.Contains('L'))
         {
-            double newW = Math.Max(720, _resizeStartW - dx);
+            double newW = Math.Max(320, _resizeStartW - dx);
             Left = _resizeStartL + (_resizeStartW - newW);
             Width = newW;
         }
 
         if (_resizeDir.Contains('B'))
         {
-            Height = Math.Max(480, _resizeStartH + dy);
+            Height = Math.Max(300, _resizeStartH + dy);
         }
         else if (_resizeDir.Contains('T'))
         {
-            double newH = Math.Max(480, _resizeStartH - dy);
+            double newH = Math.Max(300, _resizeStartH - dy);
             Top = _resizeStartT + (_resizeStartH - newH);
             Height = newH;
         }

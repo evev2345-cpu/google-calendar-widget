@@ -126,8 +126,8 @@ public partial class App : System.Windows.Application
                     {
                         X = loaded.X,
                         Y = loaded.Y,
-                        Width = Math.Max(720, loaded.Width),
-                        Height = Math.Max(480, loaded.Height),
+                        Width = Math.Max(320, loaded.Width),
+                        Height = Math.Max(300, loaded.Height),
                     };
                     return;
                 }
