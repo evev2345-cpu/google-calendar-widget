@@ -47,7 +47,7 @@
   "btn_unlock_off": "위치 잠금 (바닥 고정)",
   "btn_reset_pos": "중앙 80% 복원",
   "btn_open_setup": "Google 연결 설정",
-  "btn_desktop_mode": "바탕화면 모드로 전환",
+  "btn_desktop_mode": "바탕화면으로 고정",
 
   "bg_mode": "배경 종류",
   "bg_mode_default": "기본 제공 배경",

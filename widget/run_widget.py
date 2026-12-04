@@ -144,7 +144,7 @@ def _load_window_state() -> dict[str, object]:
         "y": default["y"],
         "width": default["width"],
         "height": default["height"],
-        "mode": "widget",
+        "mode": "desktop",
     }
     if not GEOMETRY_PATH.is_file():
         return result
@@ -154,8 +154,8 @@ def _load_window_state() -> dict[str, object]:
         result["y"] = int(raw["y"])
         result["width"] = max(720, int(raw["width"]))
         result["height"] = max(480, int(raw["height"]))
-        raw_mode = str(raw.get("mode", "widget")).lower()
-        result["mode"] = "desktop" if raw_mode == "desktop" else "widget"
+        # Always boot cleanly pinned behind desktop icons by default
+        result["mode"] = "desktop"
         return result
     except Exception:
         return result
@@ -415,8 +415,7 @@ class WidgetController:
         if self.tray is None:
             return
         try:
-            suffix = "바탕화면 모드" if self.mode == "desktop" else "위젯 모드"
-            self.tray.title = f"Desktop Calendar Glass ({suffix})"
+            self.tray.title = "Desktop Calendar Glass"
             self.tray.update_menu()
         except Exception:
             pass
@@ -487,6 +486,12 @@ class WidgetController:
             self._notify_js_mode()
             self._update_tray_visuals()
             return self.mode
+
+    def toggle_desktop_pin(self, _icon=None, _item=None) -> None:
+        if self.mode == "desktop":
+            self.set_mode("widget")
+        else:
+            self.set_mode("desktop")
 
     def switch_to_widget_mode(self, _icon=None, _item=None) -> None:
         if self.mode != "widget":
@@ -700,35 +705,26 @@ class WidgetController:
     def start_tray(self) -> None:
         menu = pystray.Menu(
             pystray.MenuItem(
-                "일반 위젯 모드로 전환",
-                self.switch_to_widget_mode,
+                lambda _item: "달력 앞으로 열기" if self.mode == "desktop" else "바탕화면으로 고정",
+                self.toggle_desktop_pin,
                 default=True,
-                checked=lambda _item: self.mode == "widget",
             ),
             pystray.MenuItem(
-                "바탕화면 모드로 전환",
-                self.switch_to_desktop_mode,
-                checked=lambda _item: self.mode == "desktop",
-            ),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem(
-                "이동 / 크기 조절 모드",
+                "위치 · 크기 조절",
                 self.toggle_unlock,
-                enabled=lambda _item: self.mode == "widget",
                 checked=lambda _item: self.unlocked and self.mode == "widget",
             ),
             pystray.MenuItem("기본 위치로 복원 (중앙 80%)", self.reset_position),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("설정 열기", self.open_setup),
+            pystray.MenuItem("Google 연결 설정", self.open_setup),
             pystray.MenuItem("지금 동기화", self.trigger_sync_now),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("프로그램 종료", self.quit_widget),
         )
-        suffix = "바탕화면 모드" if self.mode == "desktop" else "위젯 모드"
         self.tray = pystray.Icon(
             "DesktopCalendarGlassWidget",
             _create_tray_image(),
-            f"Desktop Calendar Glass ({suffix})",
+            "Desktop Calendar Glass",
             menu,
         )
         threading.Thread(target=self.tray.run, daemon=True).start()

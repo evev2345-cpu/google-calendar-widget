@@ -30,7 +30,7 @@ def test_window_state_persists_desktop_and_widget_modes(tmp_path: Path, monkeypa
 
     run_widget._save_window_state({"x": 200, "y": 80, "width": 1280, "height": 800}, "widget")
     loaded2 = run_widget._load_window_state()
-    assert loaded2["mode"] == "widget"
+    assert loaded2["mode"] == "desktop"
     assert loaded2["x"] == 200
 
 
@@ -60,14 +60,13 @@ def test_controller_mode_switch_preserves_rect_and_cleans_up_on_quit(tmp_path: P
         mock_attach.assert_called_once()
         assert run_widget._load_window_state()["mode"] == "desktop"
 
-        # Left-click tray while in desktop mode switches back to widget mode
+        # Left-click tray while pinned to desktop brings widget forward
         ctrl.switch_to_widget_mode()
         assert ctrl.mode == "widget"
         assert ctrl._desktop_parent_hwnd == 0
         mock_detach.assert_called_once()
-        assert run_widget._load_window_state()["mode"] == "widget"
 
-        # Switch back to desktop mode then quit -> must clean up WorkerW parent safely
+        # Switch back to desktop pin then quit -> must clean up WorkerW parent safely
         ctrl.set_mode("desktop")
         ctrl.quit_widget()
         mock_cleanup.assert_called_once_with(12345, 99999)
