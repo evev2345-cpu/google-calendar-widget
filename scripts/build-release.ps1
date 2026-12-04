@@ -6,10 +6,11 @@ $Csproj = Join-Path $RepoRoot "native-wpf\DesktopCalendarGlass.csproj"
 $PubDir = Join-Path $RepoRoot "dist\DesktopCalendarGlass-v2.0.0"
 $ZipPath = Join-Path $RepoRoot "dist\DesktopCalendarGlass-Windows.zip"
 
-$Dotnet = Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-if (-not $Dotnet) {
-    $LocalDotnet = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe"
-    if (Test-Path $LocalDotnet) { $Dotnet = $LocalDotnet }
+$LocalDotnet = Join-Path $env:LOCALAPPDATA "Microsoft\dotnet\dotnet.exe"
+if (Test-Path $LocalDotnet) {
+    $Dotnet = $LocalDotnet
+} else {
+    $Dotnet = Get-Command dotnet -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
 }
 if (-not $Dotnet) { throw "dotnet SDK 8.0+ not found." }
 
