@@ -9,6 +9,8 @@ __pycache__/
 dist/
 build/
 *.spec
+native-wpf/bin/
+native-wpf/obj/
 
 # Local runtime data, logs, and secrets
 data/
