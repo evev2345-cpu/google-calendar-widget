@@ -226,8 +226,17 @@ public partial class MainWindow : Window
     public void SyncGeometryInDesktopMode()
     {
         if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero) return;
-        _lastScreenRect = (_geom.X, _geom.Y, _geom.Width, _geom.Height);
+        var safe = Win32Desktop.EnsureRectOnScreen((_geom.X, _geom.Y, _geom.Width, _geom.Height));
+        _lastScreenRect = safe;
         Win32Desktop.RepositionAtBottom(_hwnd, _lastScreenRect);
+    }
+
+    public void MoveToGeometry(WindowGeometry geom)
+    {
+        Left = geom.X;
+        Top = geom.Y;
+        Width = geom.Width;
+        Height = geom.Height;
     }
 
     private void SaveSettings()
@@ -270,6 +279,7 @@ public partial class MainWindow : Window
 
         var cur = Win32Desktop.GetWindowScreenRect(_hwnd);
         if (cur is { W: >= 300, H: >= 280 }) _lastScreenRect = cur.Value;
+        _lastScreenRect = Win32Desktop.EnsureRectOnScreen(_lastScreenRect);
 
         var (embedded, parent, layout) = Win32Desktop.AttachToDesktopMode(_hwnd, _lastScreenRect);
         Win32Desktop.EnableDwmGlassTransparency(_hwnd);
@@ -347,7 +357,15 @@ public partial class MainWindow : Window
             return;
         }
         if (!Win32Desktop.IsWindowVisible(_hwnd) || Win32Desktop.GetVirtualScreenRect() != _lastVirtualRect)
+        {
+            var safe = Win32Desktop.EnsureRectOnScreen(_lastScreenRect);
+            if (safe != _lastScreenRect)
+            {
+                _lastScreenRect = safe;
+                _app.SaveGeometry(new WindowGeometry { X = safe.X, Y = safe.Y, Width = safe.W, Height = safe.H });
+            }
             EnterDesktopMode();
+        }
         else
             Win32Desktop.PinToBottom(_hwnd);
     }

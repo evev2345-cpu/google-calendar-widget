@@ -2,6 +2,7 @@ using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using Microsoft.Win32;
 using DesktopCalendarGlass.Interop;
 using DesktopCalendarGlass.Models;
 using DesktopCalendarGlass.Services;
@@ -87,6 +88,34 @@ public partial class App : System.Windows.Application
         DesktopWindow = new MainWindow(this, isInteractiveOverlay: false);
         MainWindow = DesktopWindow;
         DesktopWindow.Show();
+
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            var safe = Win32Desktop.EnsureRectOnScreen((Geom.X, Geom.Y, Geom.Width, Geom.Height));
+            if (safe != (Geom.X, Geom.Y, Geom.Width, Geom.Height))
+            {
+                SaveGeometry(new WindowGeometry { X = safe.X, Y = safe.Y, Width = safe.W, Height = safe.H });
+                InteractiveWindow?.MoveToGeometry(Geom);
+            }
+            DesktopWindow?.SyncGeometryInDesktopMode();
+        });
+    }
+
+    public void RecenterOnPrimaryMonitor()
+    {
+        var wa = Forms.Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1040);
+        int w = Math.Min(Math.Max(320, Geom.Width), Math.Max(320, wa.Width - 40));
+        int h = Math.Min(Math.Max(300, Geom.Height), Math.Max(300, wa.Height - 40));
+        int x = wa.Left + (wa.Width - w) / 2;
+        int y = wa.Top + (wa.Height - h) / 2;
+        SaveGeometry(new WindowGeometry { X = x, Y = y, Width = w, Height = h });
+        InteractiveWindow?.MoveToGeometry(Geom);
+        DesktopWindow?.SyncGeometryInDesktopMode();
     }
 
     public void LoadSettings()
@@ -123,12 +152,18 @@ public partial class App : System.Windows.Application
                 var loaded = JsonSerializer.Deserialize<WindowGeometry>(File.ReadAllText(GeometryPath));
                 if (loaded != null)
                 {
+                    var safe = Win32Desktop.EnsureRectOnScreen((
+                        loaded.X,
+                        loaded.Y,
+                        Math.Max(320, loaded.Width),
+                        Math.Max(300, loaded.Height)
+                    ));
                     Geom = new WindowGeometry
                     {
-                        X = loaded.X,
-                        Y = loaded.Y,
-                        Width = Math.Max(320, loaded.Width),
-                        Height = Math.Max(300, loaded.Height),
+                        X = safe.X,
+                        Y = safe.Y,
+                        Width = safe.W,
+                        Height = safe.H,
                     };
                     return;
                 }
@@ -342,6 +377,9 @@ public partial class App : System.Windows.Application
         var itemUnlock = new Forms.ToolStripMenuItem("위치 · 크기 조절");
         itemUnlock.Click += (_, _) => Dispatcher.BeginInvoke(() => OpenInteractive(openSettings: false, startUnlocked: true));
 
+        var itemRecenter = new Forms.ToolStripMenuItem("주 모니터로 복원");
+        itemRecenter.Click += (_, _) => Dispatcher.BeginInvoke(RecenterOnPrimaryMonitor);
+
         var itemAddAcc = new Forms.ToolStripMenuItem("Google 계정 추가");
         itemAddAcc.Click += (_, _) => Dispatcher.BeginInvoke(async () =>
         {
@@ -360,6 +398,7 @@ public partial class App : System.Windows.Application
         itemQuit.Click += (_, _) => Dispatcher.BeginInvoke(RequestShutdown);
 
         menu.Items.Add(itemUnlock);
+        menu.Items.Add(itemRecenter);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(itemAddAcc);
         menu.Items.Add(itemSync);
@@ -382,6 +421,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _clickWatcher?.Dispose();
         if (_tray != null)
         {

@@ -241,6 +241,26 @@ public static class Win32Desktop
         (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
          GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
 
+    public static (int X, int Y, int W, int H) EnsureRectOnScreen((int X, int Y, int W, int H) rect)
+    {
+        var r = new System.Drawing.Rectangle(rect.X, rect.Y, Math.Max(320, rect.W), Math.Max(300, rect.H));
+        foreach (var scr in System.Windows.Forms.Screen.AllScreens)
+        {
+            var inter = System.Drawing.Rectangle.Intersect(r, scr.Bounds);
+            if (inter.Width >= 120 && inter.Height >= 120)
+                return (r.X, r.Y, r.Width, r.Height);
+        }
+
+        // Monitor was disconnected or window is off-screen: move cleanly onto Primary Monitor work area
+        var wa = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea
+            ?? new System.Drawing.Rectangle(0, 0, 1920, 1040);
+        int w = Math.Min(r.Width, Math.Max(320, wa.Width - 40));
+        int h = Math.Min(r.Height, Math.Max(300, wa.Height - 40));
+        int x = wa.Left + (wa.Width - w) / 2;
+        int y = wa.Top + (wa.Height - h) / 2;
+        return (x, y, w, h);
+    }
+
     public static (int X, int Y, int W, int H)? GetWindowScreenRect(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var r)) return null;
