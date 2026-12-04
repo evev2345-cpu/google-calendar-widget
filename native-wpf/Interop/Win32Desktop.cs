@@ -146,6 +146,21 @@ public static class Win32Desktop
     private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, bool bErase);
 
     [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr hWnd, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
+
+    private const int SW_HIDE = 0;
+    private const int SW_SHOWNOACTIVATE = 4;
+    private const int SW_SHOW = 5;
+    private const uint RDW_INVALIDATE = 0x0001;
+    private const uint RDW_ERASE = 0x0004;
+    private const uint RDW_ALLCHILDREN = 0x0080;
+    private const uint RDW_UPDATENOW = 0x0100;
+    private const uint RDW_FRAME = 0x0400;
+
+    [DllImport("user32.dll")]
     private static extern bool ReleaseCapture();
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -277,12 +292,20 @@ public static class Win32Desktop
         {
             var pt = new POINT { X = rect.X, Y = rect.Y };
             ScreenToClient(workerw, ref pt);
+
+            // Hide -> SetParent -> Position -> ShowNoActivate forces DWM to cleanly bind
+            // the WPF composition surface inside WorkerW on every re-attach.
+            ShowWindow(hwnd, SW_HIDE);
             SetParent(hwnd, workerw);
             if (GetParentHwnd(hwnd) == workerw)
             {
-                SetWindowPos(hwnd, HWND_TOP, pt.X, pt.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, HWND_TOP, pt.X, pt.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                EnableDwmGlassTransparency(hwnd);
+                RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
                 return (true, workerw, layout);
             }
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
         }
 
         SetWindowPos(hwnd, HWND_BOTTOM, rect.X, rect.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
@@ -292,6 +315,7 @@ public static class Win32Desktop
     public static void DetachFromDesktopMode(IntPtr hwnd, (int X, int Y, int W, int H) rect, IntPtr prevParent)
     {
         if (hwnd == IntPtr.Zero) return;
+        ShowWindow(hwnd, SW_HIDE);
         if (GetParentHwnd(hwnd) != IntPtr.Zero)
             SetParent(hwnd, IntPtr.Zero);
 
@@ -299,7 +323,10 @@ public static class Win32Desktop
         int nextEx = (ex | WS_EX_TOOLWINDOW) & ~(WS_EX_APPWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE);
         SetWindowLong32(hwnd, GWL_EXSTYLE, nextEx);
 
-        SetWindowPos(hwnd, HWND_TOP, rect.X, rect.Y, rect.W, rect.H, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        SetWindowPos(hwnd, HWND_TOP, rect.X, rect.Y, rect.W, rect.H, SWP_FRAMECHANGED);
+        ShowWindow(hwnd, SW_SHOW);
+        EnableDwmGlassTransparency(hwnd);
+        RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
         if (prevParent != IntPtr.Zero && IsWindow(prevParent))
             InvalidateRect(prevParent, IntPtr.Zero, true);
     }
