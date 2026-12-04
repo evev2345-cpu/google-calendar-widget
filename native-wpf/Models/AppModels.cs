@@ -49,6 +49,7 @@ public sealed class CalendarInfo
     public bool IsPrimary { get; set; }
     public bool Selected { get; set; } = true;
     public string AccountEmail { get; set; } = "";
+    public override string ToString() => Summary;
 }
 
 public sealed class CalendarEvent

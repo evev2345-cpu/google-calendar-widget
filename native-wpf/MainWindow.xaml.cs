@@ -1,11 +1,14 @@
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using DesktopCalendarGlass.Interop;
@@ -19,55 +22,54 @@ namespace DesktopCalendarGlass;
 
 public partial class MainWindow : Window
 {
-    private readonly string _dataDir;
-    private readonly string _appearancePath;
-    private readonly string _geometryPath;
-    private readonly I18nService _i18n;
-    private readonly GoogleAuthService _auth;
-    private readonly GoogleCalendarService _calendar;
-    private readonly Win32Desktop.DesktopClickWatcher _clickWatcher;
+    private readonly App _app;
+    private readonly bool _isInteractiveOverlay;
+    private readonly bool _openSettingsOnLoad;
+    private readonly bool _startUnlocked;
+    private readonly DateTime? _openDateOnLoad;
+    private readonly List<(Border Cell, DateTime Date)> _renderedCells = new();
 
-    private AppearanceSettings _settings = new();
-    private WindowGeometry _geom = new();
-    private int _viewYear;
-    private int _viewMonth;
-    private bool _isDesktopMode = true;
+    private I18nService _i18n => _app.I18n;
+    private GoogleAuthService _auth => _app.Auth;
+    private GoogleCalendarService _calendar => _app.Calendar;
+    private AppearanceSettings _settings { get => _app.Settings; set => _app.Settings = value; }
+    private WindowGeometry _geom { get => _app.Geom; set => _app.Geom = value; }
+    private int _viewYear { get => _app.ViewYear; set => _app.ViewYear = value; }
+    private int _viewMonth { get => _app.ViewMonth; set => _app.ViewMonth = value; }
+
     private bool _unlocked;
     private bool _closing;
     private bool _updatingControls = true;
+    private bool _resizing;
+    private string _resizeDir = "BR";
+    private System.Windows.Point _resizeStartScreen;
+    private double _resizeStartL;
+    private double _resizeStartT;
+    private double _resizeStartW;
+    private double _resizeStartH;
     private IntPtr _hwnd;
     private IntPtr _desktopParent;
     private (int X, int Y, int W, int H) _lastScreenRect;
     private (int X, int Y, int W, int H) _lastVirtualRect;
-    private DateTime _lastModeSwitchUtc = DateTime.MinValue;
+    private readonly DateTime _createdUtc = DateTime.UtcNow;
     private DateTime? _openPopoverDate;
 
-    private Forms.NotifyIcon? _tray;
     private readonly DispatcherTimer _clockTimer;
     private readonly DispatcherTimer _syncTimer;
     private readonly DispatcherTimer _watchdogTimer;
 
-    public MainWindow()
+    public MainWindow(App app, bool isInteractiveOverlay = false, bool openSettingsOnLoad = false, bool startUnlocked = false, DateTime? openDateOnLoad = null)
     {
+        _app = app;
+        _isInteractiveOverlay = isInteractiveOverlay;
+        _openSettingsOnLoad = openSettingsOnLoad;
+        _startUnlocked = startUnlocked;
+        _openDateOnLoad = openDateOnLoad;
+
+        ShowActivated = isInteractiveOverlay;
         InitializeComponent();
 
-        var root = App.ResolveDataRoot();
-        _dataDir = System.IO.Path.Combine(root, "data");
-        Directory.CreateDirectory(_dataDir);
-        _appearancePath = System.IO.Path.Combine(_dataDir, "appearance.json");
-        _geometryPath = System.IO.Path.Combine(_dataDir, "widget_window.json");
-
-        _i18n = new I18nService(AppContext.BaseDirectory);
-        _auth = new GoogleAuthService(_dataDir);
-        _calendar = new GoogleCalendarService(_auth, _dataDir);
-        _clickWatcher = new Win32Desktop.DesktopClickWatcher(OnDesktopLeftClick);
-
-        var now = DateTime.Now;
-        _viewYear = now.Year;
-        _viewMonth = now.Month;
-
-        LoadSettings();
-        LoadGeometry();
+        _lastScreenRect = (_geom.X, _geom.Y, _geom.Width, _geom.Height);
         ApplyWindowGeometry();
         ApplyAppearance();
 
@@ -101,100 +103,127 @@ public partial class MainWindow : Window
         Win32Desktop.ApplyToolWindowStyle(_hwnd);
         Win32Desktop.EnableDwmGlassTransparency(_hwnd);
         _lastVirtualRect = Win32Desktop.GetVirtualScreenRect();
+
+        if (!_isInteractiveOverlay && src != null)
+            src.AddHook(DesktopWndProc);
+    }
+
+    private IntPtr DesktopWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Win32Desktop.WM_MOUSEACTIVATE)
+        {
+            handled = true;
+            return new IntPtr(Win32Desktop.MA_NOACTIVATE);
+        }
+        if (msg == Win32Desktop.WM_WINDOWPOSCHANGING && lParam != IntPtr.Zero)
+        {
+            var wp = Marshal.PtrToStructure<Win32Desktop.WINDOWPOS>(lParam);
+            if ((wp.flags & Win32Desktop.SWP_NOZORDER) == 0)
+            {
+                wp.hwndInsertAfter = Win32Desktop.HWND_BOTTOM;
+                Marshal.StructureToPtr(wp, lParam, false);
+            }
+        }
+        return IntPtr.Zero;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        InitTray();
         UpdateClock();
         ApplyLocalizedStaticLabels();
         RenderCalendar();
         RenderLegend();
+        if (_auth.IsAuthenticated)
+            SetSyncBadge("#34D399", _i18n.T("sync_connected"));
+        else
+            SetSyncBadge("#FBBF24", _i18n.T("sync_not_authenticated"));
+
         _clockTimer.Start();
-        _syncTimer.Start();
-        _watchdogTimer.Start();
 
-        // Always boot cleanly pinned behind desktop icons
-        EnterDesktopMode();
-        _updatingControls = false;
-
-        await SyncNowAsync();
+        if (_isInteractiveOverlay)
+        {
+            _updatingControls = false;
+            if (_openSettingsOnLoad) OpenDrawer();
+            if (_startUnlocked) SetUnlocked(true);
+            if (_openDateOnLoad is { } d) OpenDayPopover(d);
+            Activate();
+        }
+        else
+        {
+            _syncTimer.Start();
+            _watchdogTimer.Start();
+            EnterDesktopMode();
+            _updatingControls = false;
+            await SyncNowAsync();
+        }
     }
 
-    private void LoadSettings()
+    public void OpenDrawerPublic() => OpenDrawer();
+    public void OpenDayPopoverPublic(DateTime date) => OpenDayPopover(date);
+
+    public void SetUnlocked(bool unlocked)
     {
-        try
+        _unlocked = unlocked;
+        UnlockOutline.Visibility = _unlocked ? Visibility.Visible : Visibility.Collapsed;
+        ResizeHandlesLayer.Visibility = _unlocked ? Visibility.Visible : Visibility.Collapsed;
+        UnlockBar.Visibility = _unlocked ? Visibility.Visible : Visibility.Collapsed;
+        BtnToggleUnlock.Content = _unlocked ? _i18n.T("btn_unlock_off") : _i18n.T("btn_unlock_on");
+
+        if (_unlocked)
         {
-            if (File.Exists(_appearancePath))
-            {
-                var loaded = JsonSerializer.Deserialize<AppearanceSettings>(File.ReadAllText(_appearancePath));
-                if (loaded != null) _settings = loaded;
-            }
+            DrawerBackdrop.Visibility = Visibility.Collapsed;
+            PopoverBackdrop.Visibility = Visibility.Collapsed;
+            _app.SetDesktopVisible(false);
         }
-        catch { }
-        _i18n.SetLanguage(_settings.Language);
+        else
+        {
+            SaveCurrentGeometry();
+            _app.CloseInteractive();
+        }
+    }
+
+    public void RefreshFromSharedState()
+    {
+        if (_closing) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_closing) return;
+            ApplyAppearance();
+            ApplyLocalizedStaticLabels();
+            UpdateClock();
+            RenderCalendar();
+            RenderLegend();
+            if (!_isInteractiveOverlay && _hwnd != IntPtr.Zero)
+                Win32Desktop.PinToBottom(_hwnd);
+        });
+    }
+
+    public void SyncGeometryInDesktopMode()
+    {
+        if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero) return;
+        _lastScreenRect = (_geom.X, _geom.Y, _geom.Width, _geom.Height);
+        Win32Desktop.RepositionAtBottom(_hwnd, _lastScreenRect);
     }
 
     private void SaveSettings()
     {
-        try
-        {
-            var tmp = _appearancePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, _appearancePath, overwrite: true);
-        }
-        catch { }
+        _app.SaveSettings();
+        _app.NotifyDesktopStateChanged();
     }
 
-    private void LoadGeometry()
+    public void SaveCurrentGeometry()
     {
-        try
-        {
-            if (File.Exists(_geometryPath))
-            {
-                var loaded = JsonSerializer.Deserialize<WindowGeometry>(File.ReadAllText(_geometryPath));
-                if (loaded != null)
-                {
-                    _geom = new WindowGeometry
-                    {
-                        X = loaded.X,
-                        Y = loaded.Y,
-                        Width = Math.Max(720, loaded.Width),
-                        Height = Math.Max(480, loaded.Height),
-                    };
-                    _lastScreenRect = (_geom.X, _geom.Y, _geom.Width, _geom.Height);
-                    return;
-                }
-            }
-        }
-        catch { }
-
-        var wa = SystemParameters.WorkArea;
-        _geom = new WindowGeometry
-        {
-            Width = (int)(wa.Width * 0.8),
-            Height = (int)(wa.Height * 0.84),
-            X = (int)(wa.Left + wa.Width * 0.1),
-            Y = (int)(wa.Top + wa.Height * 0.08),
-        };
-        _lastScreenRect = (_geom.X, _geom.Y, _geom.Width, _geom.Height);
-    }
-
-    private void SaveGeometry()
-    {
-        try
+        if (_hwnd != IntPtr.Zero)
         {
             var r = Win32Desktop.GetWindowScreenRect(_hwnd);
             if (r is { W: >= 400, H: >= 300 })
             {
                 _lastScreenRect = r.Value;
-                _geom = new WindowGeometry { X = r.Value.X, Y = r.Value.Y, Width = r.Value.W, Height = r.Value.H };
+                _app.SaveGeometry(new WindowGeometry { X = r.Value.X, Y = r.Value.Y, Width = r.Value.W, Height = r.Value.H });
+                return;
             }
-            var tmp = _geometryPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_geom, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, _geometryPath, overwrite: true);
         }
-        catch { }
+        _app.SaveGeometry(_geom);
     }
 
     private void ApplyWindowGeometry()
@@ -207,89 +236,95 @@ public partial class MainWindow : Window
 
     private void EnterDesktopMode()
     {
-        if (_hwnd == IntPtr.Zero || _closing) return;
+        if (_hwnd == IntPtr.Zero || _closing || _isInteractiveOverlay) return;
         _unlocked = false;
         UnlockOutline.Visibility = Visibility.Collapsed;
-        ResizeGrip.Visibility = Visibility.Collapsed;
+        ResizeHandlesLayer.Visibility = Visibility.Collapsed;
         PopoverBackdrop.Visibility = Visibility.Collapsed;
         DrawerBackdrop.Visibility = Visibility.Collapsed;
 
         var cur = Win32Desktop.GetWindowScreenRect(_hwnd);
         if (cur is { W: >= 400, H: >= 300 }) _lastScreenRect = cur.Value;
 
-        _isDesktopMode = true;
-        var (_, parent, _) = Win32Desktop.AttachToDesktopMode(_hwnd, _lastScreenRect);
+        var (embedded, parent, layout) = Win32Desktop.AttachToDesktopMode(_hwnd, _lastScreenRect);
         Win32Desktop.EnableDwmGlassTransparency(_hwnd);
         _desktopParent = parent;
         _lastVirtualRect = Win32Desktop.GetVirtualScreenRect();
-        _clickWatcher.Start();
-
-        // Re-assert Z-order inside WorkerW after Progman finishes processing desktop click
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(260);
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (_isDesktopMode && !_closing && _hwnd != IntPtr.Zero)
-                    Win32Desktop.RaiseWithinParent(_hwnd);
-            });
-        });
+        var afterRect = Win32Desktop.GetWindowScreenRect(_hwnd);
+        App.LogInfo($"EnterDesktopMode embedded={embedded} layout={layout} parent={parent} vis={Win32Desktop.IsWindowVisible(_hwnd)} want={_lastScreenRect} got={afterRect}");
     }
 
-    private void EnterInteractiveMode(bool openSettings = false)
+    public void OnDesktopLeftClick(int screenX, int screenY)
     {
-        if (_hwnd == IntPtr.Zero || _closing) return;
-        _isDesktopMode = false;
-        _lastModeSwitchUtc = DateTime.UtcNow;
-        var prev = _desktopParent;
-        _desktopParent = IntPtr.Zero;
-        Win32Desktop.DetachFromDesktopMode(_hwnd, _lastScreenRect, prev);
-        Win32Desktop.EnableDwmGlassTransparency(_hwnd);
-        Activate();
-        if (openSettings) OpenDrawer();
-    }
-
-    private void OnDesktopLeftClick(int screenX, int screenY)
-    {
-        if (_closing || !_isDesktopMode) return;
+        if (_closing || _isInteractiveOverlay) return;
         var r = _lastScreenRect;
         if (screenX < r.X || screenX > r.X + r.W || screenY < r.Y || screenY > r.Y + r.H)
             return;
 
-        Task.Run(() =>
+        var ownHwnd = _hwnd;
+        _ = Task.Run(() =>
         {
-            if (_closing || !_isDesktopMode) return;
-            if (!Win32Desktop.IsEmptyDesktopAt(screenX, screenY)) return;
-            bool isSettings = screenX >= r.X + r.W - 64 && screenY >= r.Y + r.H - 60;
-            Dispatcher.BeginInvoke(() => EnterInteractiveMode(openSettings: isSettings));
+            if (_closing) return;
+            if (!Win32Desktop.IsEmptyDesktopAt(screenX, screenY, ownHwnd)) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (_closing) return;
+                bool isSettings = screenX >= r.X + r.W - 64 && screenY >= r.Y + r.H - 60;
+                DateTime? hitDate = isSettings ? null : HitTestDateCell(screenX, screenY);
+                _app.OpenInteractive(openSettings: isSettings, openDate: hitDate);
+            });
         });
+    }
+
+    private DateTime? HitTestDateCell(int screenX, int screenY)
+    {
+        try
+        {
+            var pt = PointFromScreen(new System.Windows.Point(screenX, screenY));
+            foreach (var (cell, date) in _renderedCells)
+            {
+                if (!cell.IsVisible) continue;
+                var topLeft = cell.TranslatePoint(new System.Windows.Point(0, 0), this);
+                if (pt.X >= topLeft.X && pt.X <= topLeft.X + cell.ActualWidth &&
+                    pt.Y >= topLeft.Y && pt.Y <= topLeft.Y + cell.ActualHeight)
+                {
+                    return date;
+                }
+            }
+        }
+        catch { }
+        return null;
     }
 
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        if (_isDesktopMode || _unlocked || _closing) return;
-        if ((DateTime.UtcNow - _lastModeSwitchUtc).TotalSeconds < 1.0) return;
+        if (!_isInteractiveOverlay || _unlocked || _closing) return;
+        if ((DateTime.UtcNow - _createdUtc).TotalMilliseconds < 350) return;
 
-        Task.Run(async () =>
+        _ = Task.Run(async () =>
         {
-            await Task.Delay(150);
-            Dispatcher.BeginInvoke(() =>
+            await Task.Delay(120);
+            await Dispatcher.InvokeAsync(() =>
             {
-                if (!_isDesktopMode && !_unlocked && !_closing && !IsActive)
-                    EnterDesktopMode();
+                if (_isInteractiveOverlay && !_unlocked && !_closing && !IsActive)
+                    _app.CloseInteractive();
             });
         });
     }
 
     private void CheckDesktopRecovery()
     {
-        if (!_isDesktopMode || _closing || _hwnd == IntPtr.Zero) return;
-        bool needReattach =
-            (_desktopParent != IntPtr.Zero && !Win32Desktop.IsWindow(_desktopParent)) ||
-            (_desktopParent != IntPtr.Zero && Win32Desktop.GetParentHwnd(_hwnd) != _desktopParent) ||
-            Win32Desktop.GetVirtualScreenRect() != _lastVirtualRect;
-
-        if (needReattach) EnterDesktopMode();
+        if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero) return;
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+            Win32Desktop.PinToBottom(_hwnd);
+            return;
+        }
+        if (!Win32Desktop.IsWindowVisible(_hwnd) || Win32Desktop.GetVirtualScreenRect() != _lastVirtualRect)
+            EnterDesktopMode();
+        else
+            Win32Desktop.PinToBottom(_hwnd);
     }
 
     private void ApplyAppearance()
@@ -312,7 +347,44 @@ public partial class MainWindow : Window
         Resources["TodayBadgeFgBrush"] = new SolidColorBrush(light ? Colors.White : Color.FromRgb(17, 22, 31));
         Resources["SunBrush"] = new SolidColorBrush(light ? Color.FromRgb(185, 28, 28) : Color.FromRgb(255, 168, 174));
         Resources["SatBrush"] = new SolidColorBrush(light ? Color.FromRgb(29, 78, 216) : Color.FromRgb(166, 208, 255));
-        Resources["OverlayBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(238, 244, 248, 253) : Color.FromArgb(236, 18, 22, 30));
+        Resources["OverlayBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(242, 245, 248, 252) : Color.FromArgb(236, 18, 22, 30));
+        Resources["ControlBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(20, 15, 23, 42) : Color.FromArgb(30, 255, 255, 255));
+        Resources["ControlHoverBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(36, 15, 23, 42) : Color.FromArgb(48, 255, 255, 255));
+        Resources["ControlBorderBrush"] = new SolidColorBrush(light ? Color.FromArgb(52, 15, 23, 42) : Color.FromArgb(56, 255, 255, 255));
+        Resources["ControlHoverBorderBrush"] = new SolidColorBrush(light ? Color.FromArgb(92, 15, 23, 42) : Color.FromArgb(92, 255, 255, 255));
+        Resources["InputBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(18, 15, 23, 42) : Color.FromArgb(38, 0, 0, 0));
+        Resources["PopupBgBrush"] = new SolidColorBrush(light ? Color.FromArgb(248, 248, 250, 252) : Color.FromArgb(244, 20, 24, 34));
+        Resources["SliderTrackBrush"] = new SolidColorBrush(light ? Color.FromArgb(42, 15, 23, 42) : Color.FromArgb(43, 255, 255, 255));
+        Resources["ChevronBrush"] = new SolidColorBrush(light ? Color.FromArgb(165, 15, 23, 42) : Color.FromArgb(184, 255, 255, 255));
+        Resources["PlaceholderBrush"] = new SolidColorBrush(light ? Color.FromArgb(120, 15, 23, 42) : Color.FromArgb(102, 255, 255, 255));
+
+        // Subtle top/bottom edge readability veil (keeps center transparent, improves text contrast over bright wallpapers)
+        ReadabilityVeil.Background = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(0, 1),
+            GradientStops = new GradientStopCollection
+            {
+                new(light ? Color.FromArgb(52, 255, 255, 255) : Color.FromArgb(56, 8, 12, 20), 0.0),
+                new(light ? Color.FromArgb(12, 255, 255, 255) : Color.FromArgb(12, 8, 12, 20), 0.22),
+                new(light ? Color.FromArgb(8, 255, 255, 255) : Color.FromArgb(10, 8, 12, 20), 0.78),
+                new(light ? Color.FromArgb(48, 255, 255, 255) : Color.FromArgb(52, 8, 12, 20), 1.0),
+            }
+        };
+
+        var textShadow = new DropShadowEffect
+        {
+            Color = light ? Colors.White : Colors.Black,
+            BlurRadius = light ? 5 : 6,
+            ShadowDepth = light ? 0 : 1,
+            Opacity = light ? 0.55 : 0.45,
+        };
+        textShadow.Freeze();
+        MonthTitleText.Effect = textShadow;
+        LiveClockText.Effect = textShadow;
+        LiveDateText.Effect = textShadow;
+        SyncStatusText.Effect = textShadow;
+        LastSyncText.Effect = textShadow;
 
         ApplyTypographyTokens();
     }
@@ -366,7 +438,7 @@ public partial class MainWindow : Window
         LiveDateText.Text = _i18n.FormatLiveDate(now);
     }
 
-    private async Task SyncNowAsync()
+    public async Task SyncNowAsync()
     {
         if (!_auth.IsAuthenticated)
         {
@@ -391,6 +463,7 @@ public partial class MainWindow : Window
         LastSyncText.Text = _i18n.FormatLastSync(_calendar.Cache.LastSuccessAt);
         RenderCalendar();
         RenderLegend();
+        if (_isInteractiveOverlay) _app.NotifyDesktopStateChanged();
     }
 
     private void SetSyncBadge(string hex, string text)
@@ -467,6 +540,7 @@ public partial class MainWindow : Window
         int rows = totalCells / 7;
         CalendarGrid.Rows = rows;
         CalendarGrid.Children.Clear();
+        _renderedCells.Clear();
 
         var gridStart = first.AddDays(-leading);
         var today = DateTime.Today;
@@ -541,14 +615,16 @@ public partial class MainWindow : Window
                     int rem = dayEvents.Count - visibleCount;
                     eventsStack.Children.Add(new Border
                     {
-                        Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
-                        CornerRadius = new CornerRadius(5),
+                        Background = (System.Windows.Media.Brush)Resources["ControlBgBrush"],
+                        BorderBrush = (System.Windows.Media.Brush)Resources["ControlBorderBrush"],
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6),
                         Padding = new Thickness(7, 2, 7, 2),
                         HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
                         Child = new TextBlock
                         {
                             Text = $"+{rem}",
-                            FontSize = evFs * 0.92,
+                            FontSize = evFs * 0.88,
                             FontWeight = FontWeights.SemiBold,
                             Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
                         }
@@ -562,7 +638,7 @@ public partial class MainWindow : Window
             {
                 BorderBrush = (System.Windows.Media.Brush)Resources["HairlineBrush"],
                 BorderThickness = new Thickness(0, 0, isLastCol ? 0 : 1, isLastRow ? 0 : 1),
-                Padding = new Thickness(8, 6, 8, 6),
+                Padding = new Thickness(6, 5, 6, 5),
                 Background = isToday ? (System.Windows.Media.Brush)Resources["TodayTintBrush"] : System.Windows.Media.Brushes.Transparent,
                 Opacity = inMonth ? 1.0 : 0.38,
                 Cursor = System.Windows.Input.Cursors.Hand,
@@ -570,9 +646,10 @@ public partial class MainWindow : Window
             };
             cellBorder.MouseLeftButtonUp += (_, _) =>
             {
-                if (!_isDesktopMode) OpenDayPopover(capturedDate);
+                if (_isInteractiveOverlay) OpenDayPopover(capturedDate);
             };
             CalendarGrid.Children.Add(cellBorder);
+            _renderedCells.Add((cellBorder, capturedDate));
         }
     }
 
@@ -587,15 +664,33 @@ public partial class MainWindow : Window
             ? (evt.IsMultiDay ? $"{evt.DayIndex}/{evt.TotalDays} " : _i18n.T("all_day") + " ")
             : (string.IsNullOrEmpty(evt.StartTime) ? "" : evt.StartTime + " ");
 
+        var title = string.IsNullOrEmpty(evt.Title) ? _i18n.T("untitled_event") : evt.Title;
+        double titleFs = fontSize * 0.94;
+        double lineH = titleFs * 1.32;
+
         var tb = new TextBlock
         {
-            Text = prefix + (string.IsNullOrEmpty(evt.Title) ? _i18n.T("untitled_event") : evt.Title),
-            FontSize = fontSize,
-            Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxHeight = wrap ? fontSize * 3.8 : fontSize * 1.45,
+            LineHeight = lineH,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            MaxHeight = wrap ? lineH * 2.05 : lineH * 1.05,
         };
+        if (!string.IsNullOrEmpty(prefix))
+        {
+            tb.Inlines.Add(new Run(prefix)
+            {
+                FontSize = titleFs * 0.86,
+                Foreground = (System.Windows.Media.Brush)Resources["TextSecondaryBrush"],
+                FontWeight = FontWeights.Medium,
+            });
+        }
+        tb.Inlines.Add(new Run(title)
+        {
+            FontSize = titleFs,
+            Foreground = (System.Windows.Media.Brush)Resources["TextPrimaryBrush"],
+            FontWeight = FontWeights.Medium,
+        });
 
         return new Border
         {
@@ -603,7 +698,7 @@ public partial class MainWindow : Window
             BorderBrush = accent,
             BorderThickness = new Thickness(3, 0, 0, 0),
             CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(6, 3, 6, 3),
+            Padding = new Thickness(6, 3.5, 6, 3.5),
             Margin = new Thickness(0, 0, 0, 4),
             Child = tb,
         };
@@ -817,58 +912,13 @@ public partial class MainWindow : Window
         await SyncNowAsync();
     }
 
-    private void InitTray()
+    public void ToggleUnlock()
     {
-        var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "icon.ico");
-        var icon = File.Exists(iconPath) ? new Icon(iconPath) : SystemIcons.Application;
-
-        var menu = new Forms.ContextMenuStrip();
-        var itemUnlock = new Forms.ToolStripMenuItem("위치 · 크기 조절");
-        itemUnlock.Click += (_, _) => Dispatcher.BeginInvoke(() => ToggleUnlock());
-
-        var itemAddAcc = new Forms.ToolStripMenuItem("Google 계정 추가");
-        itemAddAcc.Click += (_, _) => Dispatcher.BeginInvoke(async () => await AddGoogleAccountAsync());
-
-        var itemSync = new Forms.ToolStripMenuItem("지금 동기화");
-        itemSync.Click += (_, _) => Dispatcher.BeginInvoke(async () => await SyncNowAsync());
-
-        var itemQuit = new Forms.ToolStripMenuItem("프로그램 종료");
-        itemQuit.Click += (_, _) => Dispatcher.BeginInvoke(Close);
-
-        menu.Items.Add(itemUnlock);
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(itemAddAcc);
-        menu.Items.Add(itemSync);
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(itemQuit);
-
-        _tray = new Forms.NotifyIcon
-        {
-            Icon = icon,
-            Text = "Desktop Calendar Glass",
-            ContextMenuStrip = menu,
-            Visible = true,
-        };
-        _tray.MouseClick += (_, args) =>
-        {
-            if (args.Button == Forms.MouseButtons.Left)
-                Dispatcher.BeginInvoke(() => EnterInteractiveMode(openSettings: false));
-        };
+        SetUnlocked(!_unlocked);
     }
 
-    private void ToggleUnlock()
+    public async Task AddGoogleAccountAsync()
     {
-        if (_isDesktopMode) EnterInteractiveMode(openSettings: false);
-        _unlocked = !_unlocked;
-        UnlockOutline.Visibility = _unlocked ? Visibility.Visible : Visibility.Collapsed;
-        ResizeGrip.Visibility = _unlocked ? Visibility.Visible : Visibility.Collapsed;
-        BtnToggleUnlock.Content = _unlocked ? _i18n.T("btn_unlock_off") : _i18n.T("btn_unlock_on");
-        if (!_unlocked) SaveGeometry();
-    }
-
-    private async Task AddGoogleAccountAsync()
-    {
-        if (_isDesktopMode) EnterInteractiveMode(openSettings: true);
         DrawerStatusText.Text = "브라우저에서 Google 로그인을 완료해 주세요...";
         try
         {
@@ -927,18 +977,75 @@ public partial class MainWindow : Window
         UpdateClock();
         RenderCalendar();
         RenderLegend();
+        RenderAccountsAndCalendarsInDrawer();
+        if (_isInteractiveOverlay) _app.NotifyDesktopStateChanged();
     }
 
     // Event handlers
     private void HeaderBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_unlocked && e.ChangedButton == MouseButton.Left) Win32Desktop.BeginDrag(_hwnd);
+        if (_unlocked && e.ChangedButton == MouseButton.Left)
+        {
+            try { DragMove(); } catch { }
+            SaveCurrentGeometry();
+        }
     }
 
-    private void ResizeGrip_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void ResizeHandle_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_unlocked && e.ChangedButton == MouseButton.Left) Win32Desktop.BeginResize(_hwnd);
+        if (!_unlocked || e.ChangedButton != MouseButton.Left || sender is not FrameworkElement fe) return;
+        _resizing = true;
+        _resizeDir = fe.Tag?.ToString() ?? "BR";
+        _resizeStartScreen = PointToScreen(e.GetPosition(this));
+        _resizeStartL = Left;
+        _resizeStartT = Top;
+        _resizeStartW = ActualWidth;
+        _resizeStartH = ActualHeight;
+        fe.CaptureMouse();
+        e.Handled = true;
     }
+
+    private void ResizeHandle_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_resizing) return;
+        var cur = PointToScreen(e.GetPosition(this));
+        var dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
+        double dx = (cur.X - _resizeStartScreen.X) * dpi.M11;
+        double dy = (cur.Y - _resizeStartScreen.Y) * dpi.M22;
+
+        if (_resizeDir.Contains('R'))
+        {
+            Width = Math.Max(720, _resizeStartW + dx);
+        }
+        else if (_resizeDir.Contains('L'))
+        {
+            double newW = Math.Max(720, _resizeStartW - dx);
+            Left = _resizeStartL + (_resizeStartW - newW);
+            Width = newW;
+        }
+
+        if (_resizeDir.Contains('B'))
+        {
+            Height = Math.Max(480, _resizeStartH + dy);
+        }
+        else if (_resizeDir.Contains('T'))
+        {
+            double newH = Math.Max(480, _resizeStartH - dy);
+            Top = _resizeStartT + (_resizeStartH - newH);
+            Height = newH;
+        }
+    }
+
+    private void ResizeHandle_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_resizing) return;
+        _resizing = false;
+        if (sender is FrameworkElement fe) fe.ReleaseMouseCapture();
+        SaveCurrentGeometry();
+        e.Handled = true;
+    }
+
+    private void BtnLockDone_Click(object sender, RoutedEventArgs e) => SetUnlocked(false);
 
     private async void BtnPrevMonth_Click(object sender, RoutedEventArgs e)
     {
@@ -1039,13 +1146,15 @@ public partial class MainWindow : Window
         _clockTimer.Stop();
         _syncTimer.Stop();
         _watchdogTimer.Stop();
-        _clickWatcher.Dispose();
-        SaveGeometry();
-        Win32Desktop.CleanupDesktopWindow(_hwnd, _desktopParent);
-        if (_tray != null)
+        if (_isInteractiveOverlay)
         {
-            _tray.Visible = false;
-            _tray.Dispose();
+            if (_unlocked) SaveCurrentGeometry();
+            _app.SetDesktopVisible(true);
+        }
+        else
+        {
+            SaveCurrentGeometry();
+            Win32Desktop.CleanupDesktopWindow(_hwnd, _desktopParent);
         }
     }
 }

@@ -22,10 +22,25 @@ public static class Win32Desktop
     public const uint SWP_SHOWWINDOW = 0x0040;
 
     public const uint WM_NCLBUTTONDOWN = 0x00A1;
+    public const int WM_WINDOWPOSCHANGING = 0x0046;
+    public const int WM_MOUSEACTIVATE = 0x0021;
+    public const int MA_NOACTIVATE = 3;
     public const int HTCAPTION = 2;
     public const int HTBOTTOMRIGHT = 17;
     public const uint WM_SPAWN_WORKERW = 0x052C;
     public const uint GA_PARENT = 1;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPOS
+    {
+        public IntPtr hwnd;
+        public IntPtr hwndInsertAfter;
+        public int x;
+        public int y;
+        public int cx;
+        public int cy;
+        public uint flags;
+    }
 
     private const int WH_MOUSE_LL = 14;
     private const int WM_LBUTTONDOWN = 0x0201;
@@ -66,8 +81,10 @@ public static class Win32Desktop
         if (hwnd == IntPtr.Zero) return;
         var margins = new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        int corner = 2; // DWMWCP_ROUND
-        DwmSetWindowAttribute(hwnd, 33, ref corner, sizeof(int));
+        int doNotRound = 1; // DWMWCP_DONOTROUND (let WPF ShellBorder own the crisp 16px rounded corners)
+        DwmSetWindowAttribute(hwnd, 33, ref doNotRound, sizeof(int));
+        int noBorder = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE (remove Win11 outer 1px gray DWM border)
+        DwmSetWindowAttribute(hwnd, 34, ref noBorder, sizeof(int));
         int noneBackdrop = 1; // DWMSBT_NONE (prevents Win11 unfocused gray fallback)
         DwmSetWindowAttribute(hwnd, 38, ref noneBackdrop, sizeof(int));
     }
@@ -141,6 +158,9 @@ public static class Win32Desktop
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLong")]
     private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern bool InvalidateRect(IntPtr hWnd, IntPtr lpRect, bool bErase);
@@ -282,40 +302,37 @@ public static class Win32Desktop
     public static (bool Embedded, IntPtr Parent, string Layout) AttachToDesktopMode(IntPtr hwnd, (int X, int Y, int W, int H) rect)
     {
         if (hwnd == IntPtr.Zero) return (false, IntPtr.Zero, "invalid");
-        var (workerw, layout) = FindDesktopWorkerW();
+
+        // Ensure top-level (NOT parented into Progman/WorkerW, which Win11 24H2 Raised Desktop + Wallpaper Engine occludes)
+        if (GetParentHwnd(hwnd) != IntPtr.Zero)
+            SetParent(hwnd, IntPtr.Zero);
 
         int ex = GetWindowLong32(hwnd, GWL_EXSTYLE);
         int nextEx = (ex | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE) & ~WS_EX_APPWINDOW;
         SetWindowLong32(hwnd, GWL_EXSTYLE, nextEx);
 
-        if (workerw != IntPtr.Zero && IsWindow(workerw))
-        {
-            var pt = new POINT { X = rect.X, Y = rect.Y };
-            ScreenToClient(workerw, ref pt);
-
-            // Hide -> SetParent -> Position -> ShowNoActivate forces DWM to cleanly bind
-            // the WPF composition surface inside WorkerW on every re-attach.
-            ShowWindow(hwnd, SW_HIDE);
-            SetParent(hwnd, workerw);
-            if (GetParentHwnd(hwnd) == workerw)
-            {
-                SetWindowPos(hwnd, HWND_TOP, pt.X, pt.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-                EnableDwmGlassTransparency(hwnd);
-                RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
-                return (true, workerw, layout);
-            }
-            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        }
-
+        // Pin strictly at HWND_BOTTOM: always visible ABOVE Wallpaper Engine & wallpaper,
+        // always BELOW every normal application window, and 100% click-through to desktop icons.
         SetWindowPos(hwnd, HWND_BOTTOM, rect.X, rect.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        return (false, IntPtr.Zero, $"fallback:{layout}");
+        EnableDwmGlassTransparency(hwnd);
+        return (false, IntPtr.Zero, "desktop_bottom_layer");
+    }
+
+    public static void PinToBottom(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    public static void RepositionAtBottom(IntPtr hwnd, (int X, int Y, int W, int H) rect)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        SetWindowPos(hwnd, HWND_BOTTOM, rect.X, rect.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
     public static void DetachFromDesktopMode(IntPtr hwnd, (int X, int Y, int W, int H) rect, IntPtr prevParent)
     {
         if (hwnd == IntPtr.Zero) return;
-        ShowWindow(hwnd, SW_HIDE);
         if (GetParentHwnd(hwnd) != IntPtr.Zero)
             SetParent(hwnd, IntPtr.Zero);
 
@@ -323,8 +340,7 @@ public static class Win32Desktop
         int nextEx = (ex | WS_EX_TOOLWINDOW) & ~(WS_EX_APPWINDOW | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE);
         SetWindowLong32(hwnd, GWL_EXSTYLE, nextEx);
 
-        SetWindowPos(hwnd, HWND_TOP, rect.X, rect.Y, rect.W, rect.H, SWP_FRAMECHANGED);
-        ShowWindow(hwnd, SW_SHOW);
+        SetWindowPos(hwnd, HWND_TOP, rect.X, rect.Y, rect.W, rect.H, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         EnableDwmGlassTransparency(hwnd);
         RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
         if (prevParent != IntPtr.Zero && IsWindow(prevParent))
@@ -335,6 +351,15 @@ public static class Win32Desktop
     {
         if (hwnd == IntPtr.Zero) return;
         SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    public static void RepositionInParent(IntPtr hwnd, IntPtr parent, (int X, int Y, int W, int H) rect)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        var pt = new POINT { X = rect.X, Y = rect.Y };
+        if (parent != IntPtr.Zero && IsWindow(parent))
+            ScreenToClient(parent, ref pt);
+        SetWindowPos(hwnd, HWND_TOP, pt.X, pt.Y, rect.W, rect.H, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
 
     public static void CleanupDesktopWindow(IntPtr hwnd, IntPtr prevParent)
@@ -365,21 +390,59 @@ public static class Win32Desktop
         return sb.ToString();
     }
 
-    public static bool IsEmptyDesktopAt(int screenX, int screenY)
+    private static IntPtr FindDesktopListView()
+    {
+        var progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero)
+        {
+            var dv = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (dv != IntPtr.Zero)
+            {
+                var lv = FindWindowEx(dv, IntPtr.Zero, "SysListView32", null);
+                if (lv != IntPtr.Zero) return lv;
+            }
+        }
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((top, _) =>
+        {
+            var dv = FindWindowEx(top, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (dv != IntPtr.Zero)
+            {
+                var lv = FindWindowEx(dv, IntPtr.Zero, "SysListView32", null);
+                if (lv != IntPtr.Zero) { found = lv; return false; }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static bool IsEmptyDesktopAt(int screenX, int screenY, IntPtr ownDesktopHwnd = default)
     {
         var hit = WindowFromPoint(new POINT { X = screenX, Y = screenY });
         if (hit == IntPtr.Zero) return false;
-        var cls = GetClassNameStr(hit);
-        if (cls is not ("SysListView32" or "SHELLDLL_DefView" or "WorkerW" or "Progman"))
-            return false;
-        if (cls != "SysListView32") return true;
-        if (GetClassNameStr(GetParentHwnd(hit)) != "SHELLDLL_DefView") return false;
 
-        GetWindowThreadProcessId(hit, out uint pid);
+        IntPtr listView = IntPtr.Zero;
+        if (ownDesktopHwnd != IntPtr.Zero && (hit == ownDesktopHwnd || GetAncestor(hit, 2) == ownDesktopHwnd))
+        {
+            // Click landed on our own bottom-layer click-through DesktopWindow (no regular app above it).
+            listView = FindDesktopListView();
+            if (listView == IntPtr.Zero) return true;
+        }
+        else
+        {
+            var cls = GetClassNameStr(hit);
+            if (cls is not ("SysListView32" or "SHELLDLL_DefView" or "WorkerW" or "Progman"))
+                return false;
+            if (cls != "SysListView32") return true;
+            if (GetClassNameStr(GetParentHwnd(hit)) != "SHELLDLL_DefView") return false;
+            listView = hit;
+        }
+
+        GetWindowThreadProcessId(listView, out uint pid);
         if (pid == 0) return true;
 
         var cpt = new POINT { X = screenX, Y = screenY };
-        ScreenToClient(hit, ref cpt);
+        ScreenToClient(listView, ref cpt);
         var info = new LVHITTESTINFO { pt = cpt, iItem = -1 };
         int sz = Marshal.SizeOf<LVHITTESTINFO>();
 
@@ -394,7 +457,7 @@ public static class Win32Desktop
             local = Marshal.AllocHGlobal(sz);
             Marshal.StructureToPtr(info, local, false);
             WriteProcessMemory(hProc, remote, local, (uint)sz, out _);
-            long idx = SendMessage(hit, LVM_HITTEST, IntPtr.Zero, remote).ToInt64();
+            long idx = SendMessage(listView, LVM_HITTEST, IntPtr.Zero, remote).ToInt64();
             return idx < 0;
         }
         catch { return true; }
