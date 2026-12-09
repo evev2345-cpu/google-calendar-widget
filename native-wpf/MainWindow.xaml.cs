@@ -218,7 +218,7 @@ public partial class MainWindow : Window
             UpdateClock();
             RenderCalendar();
             RenderLegend();
-            if (!_isInteractiveOverlay && _hwnd != IntPtr.Zero)
+            if (!_isInteractiveOverlay && _hwnd != IntPtr.Zero && _app.InteractiveWindow == null)
                 Win32Desktop.PinToBottom(_hwnd);
         });
     }
@@ -228,7 +228,8 @@ public partial class MainWindow : Window
         if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero) return;
         var safe = Win32Desktop.EnsureRectOnScreen((_geom.X, _geom.Y, _geom.Width, _geom.Height));
         _lastScreenRect = safe;
-        Win32Desktop.RepositionAtBottom(_hwnd, _lastScreenRect);
+        if (_app.InteractiveWindow == null)
+            Win32Desktop.RepositionAtBottom(_hwnd, _lastScreenRect);
     }
 
     public void MoveToGeometry(WindowGeometry geom)
@@ -331,17 +332,23 @@ public partial class MainWindow : Window
         return null;
     }
 
+    private bool IsAnyDropDownOpen() =>
+        CmbEventCalendar.IsDropDownOpen ||
+        CmbLanguage.IsDropDownOpen ||
+        CmbGlassTone.IsDropDownOpen ||
+        CmbGlassStyle.IsDropDownOpen;
+
     private void OnWindowDeactivated(object? sender, EventArgs e)
     {
-        if (!_isInteractiveOverlay || _unlocked || _closing) return;
-        if ((DateTime.UtcNow - _createdUtc).TotalMilliseconds < 350) return;
+        if (!_isInteractiveOverlay || _unlocked || _closing || IsAnyDropDownOpen()) return;
+        if ((DateTime.UtcNow - _createdUtc).TotalMilliseconds < 400) return;
 
         _ = Task.Run(async () =>
         {
-            await Task.Delay(120);
+            await Task.Delay(150);
             await Dispatcher.InvokeAsync(() =>
             {
-                if (_isInteractiveOverlay && !_unlocked && !_closing && !IsActive)
+                if (_isInteractiveOverlay && !_unlocked && !_closing && !IsActive && !IsAnyDropDownOpen())
                     _app.CloseInteractive();
             });
         });
@@ -349,7 +356,8 @@ public partial class MainWindow : Window
 
     private void CheckDesktopRecovery()
     {
-        if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero) return;
+        // Never re-show or touch DesktopWindow while InteractiveWindow is active
+        if (_isInteractiveOverlay || _closing || _hwnd == IntPtr.Zero || _app.InteractiveWindow != null) return;
         if (WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
@@ -943,6 +951,7 @@ public partial class MainWindow : Window
 
     private void OpenDayPopover(DateTime date)
     {
+        DrawerBackdrop.Visibility = Visibility.Collapsed;
         _openPopoverDate = date;
         PopoverTitleText.Text = _i18n.FormatPopoverDate(date);
         PopoverStatusText.Text = "";
@@ -1140,6 +1149,7 @@ public partial class MainWindow : Window
 
     private void OpenDrawer()
     {
+        PopoverBackdrop.Visibility = Visibility.Collapsed;
         _updatingControls = true;
         SelectComboTag(CmbLanguage, _settings.Language);
         SelectComboTag(CmbGlassTone, _settings.GlassTone);
